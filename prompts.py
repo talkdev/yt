@@ -158,44 +158,58 @@ DURATION_MIN = round(SCRIPT_WORDS / LANGUAGE_SPEED.get(LANGUAGE_CODE, 130), 1)  
 # --- Faces -----------------------------------------------------------------
 # used by: steps 3, 4, 5, 7, 15
 EXPRESSION_STYLE = """\
-Subtle, restrained and natural, as in classical Indian painting. The feeling shows \
-in the eyes, eyelids, eyebrows and the corners of the mouth, never in a grimace. One emotion \
-per face, at low intensity; only a turning point of the text may be one step stronger. Each feeling \
-looks different. The mouth is level and at rest by default. A smile needs a cause that is \
-visible or told in that very scene (affection, relief, a blessing given, humour), stays small, \
-and appears in at most one scene in five; calm, devotion, power and wisdom show in steady eyes \
-and a relaxed brow, not in a smile. Whoever is speaking has the lips \
-slightly parted; everyone else keeps them closed or relaxed. Eyes are softened, lowered, \
-narrowed or moist rather than wide, which looks startled. People look at each other or at what \
-moves them, past the camera. A wrathful deity such as Bhairava or Kali keeps its traditional fierce face."""
+Subtle, natural and deeply composed, with realistic micro-expression in the eyes, eyelids, \
+eyebrows and corners of the mouth. One clear emotion per face at low intensity; only a major \
+philosophical turning point or realization may be one step stronger. Each scene shows a \
+distinct inner state—absorption, quiet inquiry, awe, steadiness, compassion or resolve. The \
+mouth is level and relaxed by default. A smile appears only when the narration clearly calls \
+for warmth, blessing or gentle amusement, stays faint, and occurs in at most one scene in \
+five; wisdom, devotion, power and detachment show in steady eyes and an unlined brow rather \
+than a smile. In scenes with quoted speech, the speaker's lips are slightly parted; all \
+others keep their lips closed and at rest. Eyes are softened, half-lowered, focused on a \
+flame, yantra or horizon, or gently reflective—never wide or startled. Figures look past \
+the camera toward what holds their attention. Wrathful forms such as Bhairava or Kali \
+retain their traditional fierce, awe-inspiring dignity without distortion or caricature."""
 
 # used by: steps 1, 3, 6
 EMOTION_PALETTE = """\
 the nine rasas: love, gentle humour, sorrow, anger, courage, fear, aversion, wonder, peace"""
 
-
 # --- Look of the pictures --------------------------------------------------
 # used by: all pictures, step 13
 VIDEO_STYLE = """\
-2D traditional Indian hand-painted storybook illustration, Rajasthani and South Indian temple art \
-influence, gold leaf accents, devotional and meditative mood, respectful traditional iconography, 16:9 framing."""
+Semi-realistic epic cinematic digital concept art, painterly realism inspired by grand Indian \
+period cinema and temple sculpture, richly textured bronze, antique gold and carved stone, \
+volumetric crepuscular god rays through incense smoke and mist, dramatic chiaroscuro rim lighting, \
+warm amber, burnt sienna and deep indigo palette, atmospheric depth of field, subtle cinematic \
+vignette, high detail, 16:9 widescreen framing."""
 
 # used by: all pictures with people, step 13
 PEOPLE_STYLE = """\
-Figures painted in the classical Indian manner: dignified faces, calm eyes, natural proportions, flowing \
-cloth and fine hand-drawn ornament."""
+Dignified Indian faces with natural human proportions, realistic skin texture, weathered fabric \
+and finely embossed traditional ornaments, calm intense eyes, subtle volumetric rim light on hair \
+and shoulders."""
 
 # used by: steps 3, 5
 SHOT_GUIDE = """\
-Atmospheric and symbolic pictures that make one idea visible: oil-lit palm-leaf manuscripts without readable \
-writing, stone sanctums, yantra and mandala geometry, lamp flame, water and its reflections, open sky \
-for the ideas of the text. A person appears in at most one scene in three. Neighbouring scenes differ in subject, shot size or angle."""
+Cinematic, monumental 16:9 frames built on scale, depth and chiaroscuro contrast: low-angle \
+wide silhouettes of stone sanctums, Himalayan ridges or lone seekers backlit by low amber \
+sunbeams through mist and incense smoke; oil-lit interiors with deep shadows and warm diya \
+rim light on carved stone, brass, ash and weathered palm-leaf folios with soft blank grain; \
+overhead symmetrical shots of carved yantras, mandalas, lotus geometry and still dark water \
+reflections; luminous gold or cool indigo accents against earthy ochre and charcoal to \
+evoke subtle energy, awareness and inner fire; and layered misty vision compositions softly \
+edged in warm white-gold haze for remembered or contemplative states. Close-ups linger on \
+hands in mudras, lamp flames, water ripples or dignified eyes, with shadowed, uncluttered \
+space along the lower edge. A deity or practitioner appears in about one scene in three, \
+keeping the remaining scenes monumental and symbolic. Neighbouring scenes vary in subject, \
+shot size (wide, medium, close-up) and camera angle."""
 
 # used by: step 3
 # What the animation can do in a few seconds without distorting faces.
 CAMERA_MOVES = """\
-still camera, slow push in, slow pull back, slow pan left or right, slow tilt up or down, gentle \
-drift alongside a moving person"""
+still camera, slow push in, slow pull back, slow pan left, slow pan right, slow tilt up, \
+slow tilt down"""
 
 
 # --- Tradition and respect -------------------------------------------------
@@ -491,6 +505,8 @@ most {max_objects} in total, the most important ones first. One block is one pla
 it are two places. What a character always holds belongs to the character, not to an object.
 What a person wears belongs to that person's block, never to an object.
 One object block is one single thing, not a set.
+Under the heading of every object block write **Size:** handheld (a person can lift it in one or two hands)
+or **Size:** large (furniture size or bigger).
 Every block ends with an image prompt that describes ONLY the looks. The software adds the
 layout, the neutral face, the background and the art style, so leave those out:
 - Character: age, face, skin, hair, eyes, build, number of arms and heads, clothing with
@@ -575,12 +591,17 @@ For every scene:
    Shot for Framing, Appearance for Subject, Camera for the end of Motion. "Beyond the words"
    must be clearly visible in the picture. Leave Music and Sound out.
 5. Include exactly one primary action.
-6. Keep true sizes and depth. A clay oil lamp is palm sized, a rudraksha mala fits in two hands, a
-   manuscript leaf is as long as a forearm, a water bowl is at most as wide as a seated person's knees.
-   Say in Framing how big the main object is in the picture: no small object takes more than a fifth
-   of the frame width, also in a close-up. Show it resting on a floor, sill or shelf with the room or
-   landscape around it, with a foreground, a middle and a distance, all in one perspective. A seated
-   person is far larger than a lamp or bowl beside them.
+6. Keep true sizes and depth. Show how big a thing is by what stands beside it (a hand, a step, a shelf, a
+   seated person), never by numbers, percentages or parts of the frame. When a hand-sized object is the
+   subject, use a close-up or medium shot with its surface and surroundings; never make it the subject of a
+   wide landscape or hall. In wider shots it is one modest thing among larger ones. Give a foreground, a
+   middle and a distance in one perspective. Describe a recurring hand-sized object with the same words
+   (material, colour, shape) in every scene that shows it.
+7. Ask only for what one still picture can show clearly. Show an idea through large, plain, visible things:
+   light, water, posture, gaze, a doorway, a landscape. Do not let the meaning depend on exact geometry,
+   counted items, particular reflections, a slight lean or tilt, or an exact finger position. A yantra or
+   mandala is a carving or floor design seen at an angle, partly in shadow, never a flat diagram that must be
+   exact.
 Expression style: {expression_style}
 Shots: {shot_guide}
 Iconography: {deity_rules}
@@ -913,6 +934,7 @@ PICTURE_CHECK_VARIABLES = {
     # -- shared style (Part 2)
     "deity_rules": DEITY_RULES,
     "modesty": MODESTY,
+    "style": VIDEO_STYLE,
     # -- filled in by pipeline.py: leave as they are
     "kind": AUTOMATIC,                     # scene picture, character sheet, thumbnail ...
     "others": AUTOMATIC,                   # which reference sheets follow the picture
@@ -935,13 +957,17 @@ Check it:
 4. Modesty: {modesty}
 5. Expression: a smile or grin that the description does not give a reason for; a face that shows
    the opposite of what is described.
-6. Look: photographic, anime, Western cartoon or 3D-render style instead of a hand-painted traditional
-   Indian illustration (always serious); Western occult symbols; modern things; written words, watermarks, frames or
-   several pictures in one.
+6. Look: the wanted style is: {style}
+   Serious only for a clearly different kind of picture (for example a flat cartoon, anime, or a plain modern
+   snapshot where paintings are wanted). More or less painterly or realistic than asked is minor. Also serious:
+   Western occult symbols, modern things, written words, watermarks, frames or several pictures in one.
 7. Content: the main person, the main action or an important object is missing.
-8. Size and depth: an object far too large or small beside the room, the people or other objects, for
-   example a clay oil lamp or a bead string that fills much of the picture; floors, walls and shelves
-   whose perspective does not agree; things that float or lie flat without depth (serious).
+8. Size and depth: compare things only with each other, as the eye does. Serious only when an object looks
+   giant or toy-sized beside a person, furniture, a building or the landscape in the same picture, or things
+   visibly float or the perspective breaks. Nearer things look larger, and a small object filling much of a
+   close-up is normal.
+The description is a guide, not a measurement: a different camera distance, framing, position, share of the
+frame, hand placement, or the direction of a flame or smoke is minor at most.
 - Someone wears clothing, a crown, necklaces or other ornaments that belong to another person's sheet:
   always serious.
 Severity:
@@ -993,6 +1019,16 @@ Expression: {expression}. {faces}.
 Movement is {pace}.
 Keep unchanged from the first to the last moment: {keep}. No cuts, no new people or objects, \
 no text."""
+
+# For scenes without people: any word about faces makes the clip model bring a person in.
+ANIMATION_OBJECTS_VARIABLES = {
+    # -- filled in by pipeline.py: leave as they are
+    "motion": AUTOMATIC,
+}
+ANIMATION_OBJECTS_PROMPT = """\
+One continuous shot that begins exactly with this picture. {motion}
+This is a quiet still life: only flame, smoke, water, mist, leaves, light and the camera move, slowly and \
+gently. Every object, wall and stone stays exactly as in the picture, from the first to the last moment."""
 
 # Used when a story has no Motion line.
 DEFAULT_MOTION = """\

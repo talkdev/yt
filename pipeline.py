@@ -54,7 +54,7 @@ STEP_12_VIDEO           = True   # video: clips + voice + music + subtitles
 STEP_13_YOUTUBE         = True   # text: titles, thumbnail prompt, description, chapters, tags
 STEP_14_THUMBNAIL       = True   # image: finished thumbnail, two versions
 
-OVERWRITE = False                # False = reuse finished work, make only what is missing
+OVERWRITE = False               # False = reuse finished work, make only what is missing
                                  # True  = make every step that is on again (paid again)
 
 # Redo only a few pictures. Empty these again afterwards, or they are paid for each run.
@@ -67,10 +67,10 @@ PREVIEW_SCENES = 0               # e.g. 3 = draw and animate only the first 3 sc
 # =============================================================================
 # SETTINGS
 # =============================================================================
-IMAGE_QUALITY = "final"         # "final" = 1792x1008, "test" = 1024x576 (cheaper)
-ANIMATE_SCENES = [1, 2]          # "all", or e.g. [1, 5, 9]; the others stay pictures with a
+IMAGE_QUALITY = "test"         # "final" = 1792x1008, "test" = 1024x576 (cheaper)
+ANIMATE_SCENES = []          # "all", or e.g. [1, 5, 9]; the others stay pictures with a
                                  # slow zoom (free). [] = no moving clips
-CLIP_QUALITY = "768P"            # per second: "480P" $0.025, "768P" $0.04, "1080P" $0.08
+CLIP_QUALITY = "480P"            # per second: "480P" $0.025, "768P" $0.04, "1080P" $0.08
 VOICE_ID = "FZkK3TvQ0pjyDmT8fzIW"               # ElevenLabs voice
 MUSIC_FILE = "music/tanpura_bhupali.wav"        # "" = no music
 EDITS = {}                       # how a scene begins, e.g. {5: "cut", 8: "black"}: soft, slow, cut or
@@ -1112,6 +1112,9 @@ def review_items(out_dir: Path) -> List[Tuple[str, dict]]:
     items = []
     for key, entry in Checks(out_dir).all().items():
         path = out_dir / entry.get("file", "")
+        clip = re.fullmatch(r"Clip (\d+)", key)
+        if clip and ANIMATE_SCENES != "all" and int(clip[1]) not in ANIMATE_SCENES:
+            continue
         if key == "Image prompts":
             same = digest((read_step_file(path) or "").encode("utf-8")) == entry.get("mark")
         else:
@@ -1407,7 +1410,7 @@ def check_prompts() -> List[str]:
     warnings.extend(P.SCRIPT_WARNINGS)
     for name in ("REPAIR", "TUNE", "CHARACTER_SHEET", "OBJECT_SHEET", "PLACE_SHEET", "SCENE_IMAGE", "SCENE_OBJECTS",
                  "SCENE_WITHOUT_SHEETS", "ANIMATION", "SCENE_CHECK", "SAME_PERSON_SHEET", "PICTURE_CHECK", "CLIP_CHECK", "REDRAW",
-                 "THUMBNAIL_PICTURE", "FILM_CHECK"):
+                 "THUMBNAIL_PICTURE", "FILM_CHECK", "ANIMATION_OBJECTS"):
         template = getattr(P, f"{name}_PROMPT")
         fill(name, template, getattr(P, f"{name}_VARIABLES"))
         for key, value in getattr(P, f"{name}_VARIABLES").items():
@@ -3162,6 +3165,7 @@ def extract_character_references(md_text: str) -> List[dict]:
         aliases += [full] + ([inner.group(1)] if inner else [])
         refs.append({"name": name, "slug": slug, "kind": m.group(1).lower(),
                      "prompt": prompt, "same_as": label_value(block, "Same person as").strip(" .*"),
+                     "size": label_value(block, "Size").strip(" .*").lower(),
                      "aliases": [a for a in aliases
                                  if len(a) > 1 and a.lower() not in ("none", name.lower())]})
     plain = lambda s: re.sub(r"\s*\([^)]*\)\s*$", "", s).strip().casefold()
@@ -3423,15 +3427,18 @@ def reference_library(out_dir: Path) -> Dict[str, dict]:
 def scene_request(sc: dict, ref_lib: Dict[str, dict]) -> dict:
     """What step 9 sends for one scene, and the mark of exactly these inputs."""
     matched = match_reference_names(sc, ref_lib)
-    usable = [n for n in matched if ref_lib[n]["file"]][:IMAGE_MAX_REFERENCES]
+    # An image model copies a reference at the size it fills its own sheet, so a lamp becomes a tub.
+    shown = [n for n in matched
+             if ref_lib[n]["kind"] != "object" or ref_lib[n].get("size", "").startswith("large")]
+    usable = [n for n in shown if ref_lib[n]["file"]][:IMAGE_MAX_REFERENCES]
     ref_files = ([(ref_lib[n]["file"].name, ref_lib[n]["file"].read_bytes()) for n in usable]
                  if IMAGE_REFERENCE_MODE in ("auto", "image") else [])
     # identity in words, for attempts that cannot see the reference sheets
-    locks = ([condense_reference(ref_lib[n]["prompt"]) for n in matched[:2]]
+    locks = ([condense_reference(ref_lib[n]["prompt"]) for n in shown[:2]]
              if IMAGE_REFERENCE_MODE != "off" else [])
     text_prompt = (build_image_prompt(sc["raw"], template="SCENE_WITHOUT_SHEETS",
                                       characters=" | ".join(filter(None, locks)))
-                   if locks else build_image_prompt(sc["raw"]))
+                   if any(ref_lib[n]["kind"] == "character" for n in shown) else build_image_prompt(sc["raw"]))
     prompt = text_prompt
     if ref_files:
         who = "; ".join(f"the {order} image shows {ref_lib[n]['name']}" for order, n
@@ -4378,9 +4385,11 @@ def field_of(raw: str, name: str) -> str:
 def animation_prompt(scene: dict) -> str:
     motion = field_of(scene["raw"], "Motion") or fill(
         "DEFAULT_MOTION", P.DEFAULT_MOTION, {"action": field_of(scene["raw"], "Action")})
+    if not expression_of(scene):
+        return fill("ANIMATION_OBJECTS", P.ANIMATION_OBJECTS_PROMPT, {
+            **P.ANIMATION_OBJECTS_VARIABLES, "motion": motion.strip()}).strip()
     return fill("ANIMATION", P.ANIMATION_PROMPT, {
-        **P.ANIMATION_VARIABLES, "motion": motion.strip(),
-        "expression": expression_of(scene) or "as in the picture"}).strip()
+        **P.ANIMATION_VARIABLES, "motion": motion.strip(), "expression": expression_of(scene)}).strip()
 
 
 def plan_clips(out_dir: Path, records: List[dict]) -> List[dict]:
@@ -6284,7 +6293,14 @@ def _run(args: argparse.Namespace, selected: List[int], out_dir: Path, warnings:
     started = time.monotonic()
     prepare_script(out_dir)
     RUN_STEPS[:] = selected
-    show_plan(selected, out_dir, args.overwrite or OVERWRITE)
+    overwrite = args.overwrite or OVERWRITE
+    if overwrite and not args.overwrite and any(
+            approved(out_dir, n, stage_mark(out_dir, n)) for n in ("pictures", "voice")):
+        # remaking would throw away the approved work and stop at the same pause again
+        overwrite = False
+        warnings = [*warnings, "OVERWRITE is ignored because you approved this story's pictures or voice. "
+                    "To remake everything anyway: python pipeline.py --overwrite"]
+    show_plan(selected, out_dir, overwrite)
     for text_line in warnings:
         log.warning(text_line)
     if args.dry_run:
@@ -6324,7 +6340,7 @@ def _run(args: argparse.Namespace, selected: List[int], out_dir: Path, warnings:
             return 0
         AI = client
         announce_costs(selected, out_dir)
-        code = run_pipeline(selected, client, out_dir, args.overwrite or OVERWRITE)
+        code = run_pipeline(selected, client, out_dir, overwrite)
     except KeyboardInterrupt:
         log.error("Interrupted. Finished work is kept; run again to continue.")
         code = 130

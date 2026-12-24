@@ -24,6 +24,10 @@ What "clean" means here
   --keep-iast to keep either one.
 * OCR garbage, scan borders, binding shadows, running headers/footers,
   hyphenation, glued words, and spaced-out headings are repaired.
+* Image-only PDFs (scans with no selectable text) are detected automatically
+  and OCRed end to end when Tesseract is available. If OCR is unavailable or
+  fails, the book is reported as "needs-ocr" with the reason instead of being
+  written as an empty file.
 * Pages whose embedded OCR layer is missing or was OCRed in the wrong language
   are re-OCRed at high DPI when Tesseract is available (hybrid mode). Hindi
   books are OCRed with eng+hin when that language pack is installed.
@@ -135,6 +139,13 @@ HEADER_CUTOFF_RATIO = 0.11
 FOOTER_CUTOFF_RATIO = 0.935
 LEFT_CUTOFF_RATIO = 0.045
 RIGHT_CUTOFF_RATIO = 0.955
+
+# OCR cropping: keep nearly the full scan so tightly-margined pages are not cut.
+OCR_TOP_RATIO = 0.03
+OCR_BOTTOM_RATIO = 0.97
+OCR_LEFT_RATIO = 0.04
+OCR_RIGHT_RATIO = 0.96
+OCR_BLANK_MIN = 245          # a page with no pixel darker than this is blank
 
 # Footnote detection
 FOOTNOTE_BODY_LIMIT = 0.62      # body font is measured above this line
@@ -593,6 +604,7 @@ class FilterStats:
     superscript_refs: int = 0
     empty_blocks: int = 0
     pages_skipped: int = 0
+    ocr_empty_pages: int = 0
 
     def add(self, other: "FilterStats") -> None:
         for name in self.__dataclass_fields__:  # type: ignore[attr-defined]
@@ -893,6 +905,14 @@ def configure_tesseract() -> str | None:
     return None
 
 
+def pytesseract_available() -> bool:
+    try:
+        import pytesseract
+    except ImportError:
+        return False
+    return bool(pytesseract)
+
+
 _TESSERACT_LANGS_CACHE: dict[str, set[str]] = {}
 
 
@@ -1089,7 +1109,7 @@ def infer_book_metadata(
         pattern = re.compile(r"\s*[-–—:,]?\s*" + re.escape(author) + r"\s*$", re.IGNORECASE)
         title = pattern.sub("", title).strip(" -–—:,")
     title = re.sub(r"\s+", " ", title).strip() or filename_stem or "Untitled"
-    return title, author
+    return xml_safe_text(title), xml_safe_text(author)
 
 
 
@@ -1182,7 +1202,35 @@ def is_section_heading(text: str, is_quote: bool) -> bool:
     return True
 
 
+XML_ILLEGAL_RE = re.compile(
+    r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\uD800-\uDFFF\uFDD0-\uFDEF\uFFFE\uFFFF]"
+)
+
+
+def xml_safe_text(text: str) -> str:
+    """Remove control characters that make DOCX/EPUB XML invalid."""
+    if not text:
+        return text
+    cleaned = XML_ILLEGAL_RE.sub(" ", text)
+    return re.sub(r"[ \t]{2,}", " ", cleaned)
+
+
+def sanitize_chapters(chapters: list["BookChapter"]) -> list["BookChapter"]:
+    """Make every string that reaches the DOCX/EPUB writers XML-safe."""
+    for chapter in chapters:
+        chapter.label = xml_safe_text(chapter.label)
+        chapter.title = xml_safe_text(chapter.title)
+        chapter.elements = [
+            (kind, xml_safe_text(payload)) for kind, payload in chapter.elements
+        ]
+        chapter.sections = [
+            (sec_id, xml_safe_text(title)) for sec_id, title in chapter.sections
+        ]
+    return chapters
+
+
 def clean_text_artifacts(text: str, strip_inline_numbers: bool = False) -> str:
+    text = xml_safe_text(text)
     text = fix_spaced_heading(text)
     # PDF fonts often encode a line-break hyphen as a Unicode dash.
     text = text.replace("\u2010", "-").replace("\u2011", "-").replace("\u00ad", "")
@@ -1417,7 +1465,35 @@ def extract_from_pdf_layer(
     return results
 
 
-def ocr_page_image(page: fitz.Page, tesseract_exe: str, dpi: int, lang: str = "eng") -> str:
+def _ocr_text_score(text: str) -> float:
+    """Share of tokens that look like real words, used to pick the best OCR pass."""
+    tokens = [token for token in text.split() if token.strip()]
+    if not tokens:
+        return 0.0
+    good = sum(
+        1 for token in tokens if re.search(r"[A-Za-z\u0900-\u097F]{2,}", token)
+    )
+    return good / len(tokens)
+
+
+def _ocr_once(pil_img: Any, lang: str, psm: int) -> str:
+    """Run Tesseract once, falling back to English if a language pack is missing."""
+    import pytesseract
+
+    config = f"--oem 1 --psm {psm}"
+    try:
+        return pytesseract.image_to_string(pil_img, lang=lang, config=config)
+    except pytesseract.TesseractError as exc:
+        message = str(exc).lower()
+        if ("failed loading language" in message or "couldn't load any languages" in message) and lang != "eng":
+            return pytesseract.image_to_string(pil_img, lang="eng", config=config)
+        raise
+
+
+def ocr_page_image(
+    page: fitz.Page, tesseract_exe: str, dpi: int, lang: str = "eng"
+) -> str:
+    """Render a page and OCR it, trying a couple of preprocessing/PSM variants."""
     import numpy as np
     import pytesseract
     from PIL import Image
@@ -1426,26 +1502,61 @@ def ocr_page_image(page: fitz.Page, tesseract_exe: str, dpi: int, lang: str = "e
 
     rect = page.rect
     clip = fitz.Rect(
-        rect.x0 + rect.width * LEFT_CUTOFF_RATIO,
-        rect.y0 + rect.height * HEADER_CUTOFF_RATIO,
-        rect.x0 + rect.width * RIGHT_CUTOFF_RATIO,
-        rect.y0 + rect.height * FOOTER_CUTOFF_RATIO,
+        rect.x0 + rect.width * OCR_LEFT_RATIO,
+        rect.y0 + rect.height * OCR_TOP_RATIO,
+        rect.x0 + rect.width * OCR_RIGHT_RATIO,
+        rect.y0 + rect.height * OCR_BOTTOM_RATIO,
     )
-    pix = page.get_pixmap(dpi=dpi, clip=clip, colorspace=fitz.csGRAY)
-    img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
-
-    if float(np.mean(img)) > 252.5:
+    pix = page.get_pixmap(dpi=dpi, clip=clip, colorspace=fitz.csGRAY, alpha=False)
+    if pix.width <= 1 or pix.height <= 1 or not pix.samples:
         return ""
 
+    samples = np.frombuffer(pix.samples, dtype=np.uint8)
+    if pix.stride != pix.width:
+        image = samples.reshape(pix.height, pix.stride)[:, : pix.width]
+    else:
+        image = samples.reshape(pix.height, pix.width)
+
+    # A genuinely blank page has no dark pixels at all. Do not reject lightly
+    # inked scans (some books are printed in light grey).
+    if image.size == 0 or int(image.min()) > OCR_BLANK_MIN:
+        return ""
+
+    variants = [image]
     try:
         import cv2
 
-        _, img = cv2.threshold(img, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        _, otsu = cv2.threshold(
+            image, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU
+        )
+        variants.insert(0, otsu)
     except ImportError:
         pass
 
-    pil_img = Image.fromarray(img)
-    return pytesseract.image_to_string(pil_img, lang=lang, config="--oem 1 --psm 3")
+    best_text = ""
+    best_score = -1.0
+    # Otsu + layout analysis first, then a single-block pass, then the raw scan.
+    attempts = [(variants[0], 3)]
+    if len(variants) > 1:
+        attempts.append((variants[0], 6))
+        attempts.append((variants[1], 3))
+    else:
+        attempts.append((variants[0], 6))
+
+    for array, psm in attempts:
+        try:
+            text = _ocr_once(Image.fromarray(array), lang, psm)
+        except pytesseract.TesseractNotFoundError as exc:
+            raise RuntimeError(
+                "Tesseract OCR is configured but could not be started: "
+                f"{tesseract_exe}"
+            ) from exc
+        score = _ocr_text_score(text)
+        if score > best_score or (score == best_score and len(text) > len(best_text)):
+            best_text, best_score = text, score
+        if len(text.strip()) >= 80 and score >= 0.60:
+            break
+    return best_text.strip()
 
 
 # =============================================================================
@@ -1523,6 +1634,7 @@ def _process_page_worker(
         assert _WORKER_TESSERACT is not None
         raw = ocr_page_image(page, _WORKER_TESSERACT, _WORKER_DPI, _WORKER_OCR_LANG)
         if len(raw.strip()) < 15:
+            stats.ocr_empty_pages += 1
             return finish([], True)
 
         raw_paras = [x.strip() for x in RE_PARA_SPLIT.split(raw) if x.strip()]
@@ -1984,6 +2096,9 @@ def write_docx(
     book_author: str,
     book_language: str = "en",
 ) -> None:
+    chapters = sanitize_chapters(chapters)
+    book_title = xml_safe_text(book_title)
+    book_author = xml_safe_text(book_author)
     word_doc = Document()
 
     normal_style = word_doc.styles["Normal"]
@@ -2195,6 +2310,9 @@ def write_epub(
     cover_jpeg: bytes | None = None,
     book_language: str = "en",
 ) -> None:
+    chapters = sanitize_chapters(chapters)
+    book_title = xml_safe_text(book_title)
+    book_author = xml_safe_text(book_author)
     book_uid = f"urn:uuid:{uuid.uuid4()}"
     modified_utc = datetime.datetime.now(datetime.timezone.utc).strftime(
         "%Y-%m-%dT%H:%M:%SZ"
@@ -2338,6 +2456,7 @@ class BookAnalysis:
     language_mix: dict[str, float] = field(default_factory=dict)
     book_script: str = "en"
     needs_ocr: bool = False
+    is_scanned: bool = False
     estimated_ocr_pages: int = 0
     footnotes_detected: int = 0
     avg_words_per_page: float = 0.0
@@ -2354,6 +2473,7 @@ class BookAnalysis:
             "language_mix": {k: round(v, 3) for k, v in self.language_mix.items()},
             "book_script": self.book_script,
             "needs_ocr": self.needs_ocr,
+            "is_scanned": self.is_scanned,
             "estimated_ocr_pages": self.estimated_ocr_pages,
             "footnotes_detected": self.footnotes_detected,
             "avg_words_per_page": round(self.avg_words_per_page, 1),
@@ -2491,6 +2611,7 @@ def analyze_pdf(
 
     text_coverage = text_pages / sampled
     degraded_share = degraded_pages / sampled
+    is_scanned = bool(total and text_coverage < 0.10)
     needs_ocr = bool(total and (text_coverage < 0.6 or degraded_share > 0.35))
 
     # Fully scanned books have no text to classify: probe two pages by OCR.
@@ -2523,6 +2644,7 @@ def analyze_pdf(
         language_mix=language_mix,
         book_script=book_script,
         needs_ocr=needs_ocr,
+        is_scanned=is_scanned,
         estimated_ocr_pages=estimated_ocr_pages,
         footnotes_detected=footnote_pages,
         avg_words_per_page=words_total / sampled,
@@ -2999,15 +3121,69 @@ def process_book(
         return result
 
     mode = job.mode
-    if mode in ("hybrid", "ocr") and not tesseract_exe:
-        if mode == "ocr":
+
+    # An image-only PDF (no usable selectable text) must be OCRed end to end.
+    # Hybrid mode only re-OCRs *degraded* pages, which is not enough here.
+    if analysis.is_scanned:
+        if not tesseract_exe:
+            result.status = "needs-ocr"
+            result.error = (
+                "scanned image-only PDF (no selectable text); install Tesseract "
+                "OCR with English/Hindi language data, then re-run"
+            )
+            result.seconds = time.perf_counter() - started
+            return result
+        if not pytesseract_available():
             result.status = "failed"
-            result.error = "Tesseract is required for ocr mode but was not found"
+            result.error = (
+                "scanned PDF needs OCR but the Python package 'pytesseract' is "
+                "not installed (pip install pytesseract)"
+            )
+            result.seconds = time.perf_counter() - started
+            return result
+        if mode == "fast":
+            result.status = "needs-ocr"
+            result.error = (
+                "scanned image-only PDF; --mode fast cannot read it. Re-run "
+                "without --mode fast (hybrid/ocr) to use Tesseract"
+            )
+            result.seconds = time.perf_counter() - started
+            return result
+        mode = "ocr"
+        if not quiet:
+            print(
+                f"    [scan] image-only PDF: OCRing all {analysis.pages} page(s) "
+                f"with {analysis.ocr_language}"
+            )
+
+    if mode in ("hybrid", "ocr") and not tesseract_exe:
+        if mode == "ocr" or analysis.needs_ocr:
+            result.status = "needs-ocr"
+            result.error = (
+                "Tesseract OCR is required for this book "
+                f"(text layer {analysis.text_coverage:.0%} usable, "
+                f"{analysis.degraded_share:.0%} degraded); install Tesseract "
+                "and language data, then re-run"
+            )
             result.seconds = time.perf_counter() - started
             return result
         if not quiet:
             print("    [note] Tesseract not found: using embedded text layer only")
         mode = "fast"
+
+    if (
+        mode in ("hybrid", "ocr")
+        and tesseract_exe
+        and analysis.needs_ocr
+        and not pytesseract_available()
+    ):
+        result.status = "failed"
+        result.error = (
+            "this book needs OCR but the Python package 'pytesseract' is not "
+            "installed (pip install pytesseract)"
+        )
+        result.seconds = time.perf_counter() - started
+        return result
 
     # An image-only book cannot be converted without Tesseract. Say so instead of
     # writing a near-empty DOCX/EPUB.
@@ -3024,26 +3200,27 @@ def process_book(
 
     options = job.options
     end_page = job.end
-    cache_key = _cache_key(
-        job.path, mode, job.dpi, job.start, end_page, options,
-        analysis.book_script, strip_inline_numbers, analysis.ocr_language,
-    )
 
-    cached = None if refresh_cache else load_cached_blocks(cache_dir, cache_key)
-    if cached is not None:
-        blocks, filter_stats, processed_pages, ocr_pages = cached
-        if not quiet:
-            print(f"    using cached extraction ({len(blocks)} blocks)")
-    else:
-        def progress(done: int, total: int, ocr_pages: int) -> None:
+    def run_extraction(selected_mode: str):
+        cache_key = _cache_key(
+            job.path, selected_mode, job.dpi, job.start, end_page, options,
+            analysis.book_script, strip_inline_numbers, analysis.ocr_language,
+        )
+        cached = None if refresh_cache else load_cached_blocks(cache_dir, cache_key)
+        if cached is not None:
             if not quiet:
-                print(f"    page {done}/{total} (OCR: {ocr_pages})", flush=True)
+                print(f"    using cached extraction ({len(cached[0])} blocks)")
+            return cached
 
-        blocks, filter_stats, processed_pages, ocr_pages = extract_book_blocks(
+        def progress(done: int, total: int, ocr_pages_done: int) -> None:
+            if not quiet:
+                print(f"    page {done}/{total} (OCR: {ocr_pages_done})", flush=True)
+
+        extracted = extract_book_blocks(
             job.path,
             job.start,
             end_page,
-            mode,
+            selected_mode,
             tesseract_exe,
             job.dpi,
             workers,
@@ -3054,8 +3231,44 @@ def process_book(
             progress=progress,
         )
         save_cached_blocks(
-            cache_dir, cache_key, blocks, filter_stats, processed_pages, ocr_pages
+            cache_dir,
+            cache_key,
+            extracted[0],
+            extracted[1],
+            extracted[2],
+            extracted[3],
         )
+        return extracted
+
+    ocr_attempted = mode == "ocr"
+    try:
+        blocks, filter_stats, processed_pages, ocr_pages = run_extraction(mode)
+
+        # Some scans carry a junk text layer that the cleaner removes entirely.
+        # If OCR is available and the analysis says the book is degraded, retry
+        # with OCR for every page instead of returning an empty book.
+        if (
+            not blocks
+            and tesseract_exe
+            and mode != "ocr"
+            and analysis.book_script != "sa"
+            and pytesseract_available()
+        ):
+            if not quiet:
+                print("    [scan] no usable text from the embedded layer; "
+                      "retrying with full OCR")
+            mode = "ocr"
+            ocr_attempted = True
+            blocks, filter_stats, processed_pages, ocr_pages = run_extraction(mode)
+    except Exception as exc:
+        result.status = "needs-ocr" if analysis.needs_ocr else "failed"
+        result.error = (
+            "OCR/extraction failed: "
+            f"{type(exc).__name__}: {exc}. Check the Tesseract installation, "
+            "language data, and the PDF."
+        )
+        result.seconds = time.perf_counter() - started
+        return result
 
     result.processed_pages = processed_pages
     result.blocks = len(blocks)
@@ -3063,8 +3276,22 @@ def process_book(
     result.stats["ocr_pages"] = ocr_pages
 
     if not blocks:
-        result.status = "empty"
-        result.error = "no Hindi/English text left after cleaning"
+        empty_pages = filter_stats.as_dict().get("ocr_empty_pages", 0)
+        if ocr_attempted and analysis.book_script != "sa":
+            result.status = "needs-ocr"
+            result.error = (
+                "OCR produced no usable Hindi/English text "
+                f"({empty_pages} blank/failed page(s)). Check the Tesseract "
+                "language data, scan orientation, and DPI."
+            )
+        elif analysis.is_scanned:
+            result.status = "empty"
+            result.error = (
+                "scanned Sanskrit-only book: no Hindi/English text to keep"
+            )
+        else:
+            result.status = "empty"
+            result.error = "no Hindi/English text left after cleaning"
         result.seconds = time.perf_counter() - started
         return result
 
@@ -3134,6 +3361,8 @@ def print_analysis(analysis: BookAnalysis) -> None:
     print(f"  pages        : {analysis.pages} (sampled {analysis.sampled_pages})")
     print(f"  text layer   : {analysis.text_coverage:.0%} usable, "
           f"{analysis.degraded_share:.0%} degraded")
+    if analysis.is_scanned:
+        print("  scan         : image-only PDF (no selectable text; OCR required)")
     print(f"  script       : {analysis.book_script} "
           f"(Devanagari {analysis.devanagari_share:.0%}, Latin {analysis.latin_share:.0%}; {mix})")
     ocr_note = "scanned pages need OCR" if analysis.needs_ocr else "hybrid re-OCR only"
