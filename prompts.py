@@ -1,72 +1,67 @@
 """
-prompts.py - the story and every AI prompt of the pipeline.
+prompts.py - the chapter, the style and every prompt of pipeline.py (your final script -> video audiobook)
 
-WHERE TO CHANGE WHAT
-  a new video ............................ PART 1  the story
-  faces, style, tradition, respect ....... PART 2  shared by several prompts
-  how the story is told .................. PART 3  storytelling rules (steps 1 and 2)
-  one single prompt ...................... PARTS 4 to 9, one block per prompt:
-
-  PART 4  WRITING      SYSTEM, STEP_1 outline, STEP_2 script, FACT_CHECK
-  PART 5  DIRECTING    STEP_3 scenes, STEP_4 characters, STEP_5 image prompts,
-                       SCENE_CHECK
-  PART 6  SOUND, EDIT  STEP_6 sound plan and effects, STEP_7 editing plan
-  PART 7  PICTURES     CHARACTER_SHEET, SAME_PERSON_SHEET, OBJECT_SHEET, PLACE_SHEET, SCENE_IMAGE,
-                       SCENE_WITHOUT_SHEETS, PICTURE_CHECK, REDRAW
-  PART 8  ANIMATION    ANIMATION, CLIP_CHECK, FILM_CHECK (the finished video)
-  PART 9  PUBLISHING   STEP_13 YouTube texts (search, titles, description, tags),
-                       THUMBNAIL_PICTURE, STEP_15 the vertical Short
-  PART 10 CORRECTIONS  REPAIR, TUNE, TOO_LONG
-
-HOW A BLOCK WORKS
-  NAME_VARIABLES fills the {curly names} of NAME_PROMPT right below it. The variables
-  are sorted by where they come from. A value changed inside a block counts for that
-  prompt only; a value changed in Part 1, 2 or 3 counts for every prompt that uses it.
-  Your own variable: add a line to the block and write its {name} in the prompt.
-  A literal curly bracket in a prompt is written twice: {{ or }}.
-  Check your edits free of charge:  python pipeline.py --dry-run
+  PART 1   THE CHAPTER  change for every video
+  PART 2   STYLE        pictures, respect, music
+  PART 3   NUMBERS      worked out from your script
+  Then the prompts: SYSTEM, scenes, characters, picture prompts, sound plan, pictures, checks,
+  animation, YouTube texts, corrections.
 """
-
 
 # #############################################################################
 #   PART 1   THE STORY
 # #############################################################################
 # Change this for every new video.
 # Not sure about a field? Write "as told in the source" and the AI follows the source.
-TITLE = "कर्ण का महादान: कवच और कुंडल"     # also the name of the output folder
+import re
+import unicodedata
+from pathlib import Path
+
+TITLE = "The Discovery of the Absolute Ego - Kashmiri Shaivism"     # also the name of the output folder
 
 TOPIC = """\
-Karna's greatest gift - Indra comes disguised as a poor Brahmin and asks for the divine armour and earrings that make Karna impossible to kill, and Karna gives them although he knows the trick."""
+Utpaladeva and the question of the true I: the changing ego and the continuous awareness beneath it, in Kashmiri Shaivism."""
 
 # The scripture, epic or regional tradition, as exactly as you know it. Versions differ:
 # naming one keeps the AI from mixing them. The fact check compares the script with it.
-SOURCE = "Mahabharata, Vana Parva (Kundala-harana Parva)"
+SOURCE = "Kashmiri Shaivism: Utpaladeva, and the Spandakarika with Kallata's commentary"
 
 # The key events in order. The more exact this is, the more faithful the story will be.
 STORY_CONTEXT = """\
-Karna was born with golden armour and earrings that protected him from death. He had vowed never to refuse a Brahmin who asked him for a gift after his worship of the Sun. Indra, father of Arjuna, planned to use this vow. Surya appeared to Karna in a dream as a Brahmin and warned him, but Karna would not break his word; Surya then advised him to ask for Indra's unfailing spear in return. Indra came disguised as a Brahmin and asked for the armour and earrings. Karna recognised him, asked for the spear, and received it with the condition that it could be used only once, against one enemy. Karna cut the armour from his own body without flinching and gave it away. The gods praised him, and he became known as Vaikartana."""
+A philosophical reading: what is the I? Earlier schools held the ego to be relative. States such as happiness and sorrow come and go, while one continuous awareness threads through them."""
 
-MAIN_CHARACTERS = "Karna, Indra (first disguised as an old Brahmin, then in his true form), Surya"
-ERA_AND_PLACE = "Dvapara Yuga, before the Kurukshetra war: a riverbank at sunrise and Karna's chamber at night"
-MORAL = "True generosity gives even when it knows the price."
-TONE = "tense, noble and deeply moving"
-AVOID = "blood, wounds or gory words; say plainly that he cut the armour from his own body, but show it only as light and gold coming away"                # anything this video must not show or say
-GENRE = "Indian mythological storytelling"
+MAIN_CHARACTERS = "Utpaladeva, an elderly Kashmiri Shaiva philosopher of the tenth century; a young seeker"
+ERA_AND_PLACE = "Tenth-century Kashmir: mountain valleys, a lamp-lit stone hermitage, lakes, palm-leaf and birch-bark manuscripts"
+MORAL = "Beneath the changing sense of I there is a continuous awareness."
+TONE = "calm, contemplative and luminous"
+AVOID = "blood, gore, sexual imagery, written words or letters in the pictures"                # anything this video must not show or say
+GENRE = "Indian Tantra and philosophy audiobook"
 
 # --- length and language
-DURATION_MIN = 1                       # length of the video in minutes
-SCENE_SECONDS = "6-8"                    # how long one picture stays on screen
-SHORT_SECONDS = 40                       # length of the vertical Short, 20 to 60 seconds
-LANGUAGE = "Simple Hindi in Devanagari script"
-DIALOGUE_LANGUAGE = "Hindi"
-LANGUAGE_CODE = "hi"                     # hi ta te kn ml mr bn gu pa or as ur ne sa en, or None;
+SCENE_SECONDS = "10-14"                    # how long one picture stays on screen
+LANGUAGE = "English"
+DIALOGUE_LANGUAGE = "English"
+LANGUAGE_CODE = "en"                     # hi ta te kn ml mr bn gu pa or as ur ne sa en, or None;
                                          # change LANGUAGE, DIALOGUE_LANGUAGE and this together
-SECOND_LANGUAGE = "English"              # title and description are translated for viewers who
+SECOND_LANGUAGE = "Hindi"              # title and description are translated for viewers who
                                          # use YouTube in this language; for an English video: "Hindi"
-# How the voice should read difficult names, e.g. {"वैकर्तन": "वै-कर्तन"}. Only the voice reads the second
-# spelling; the script and the subtitles keep the first. A change records that section again.
-PRONUNCIATION = {}
-AUDIENCE = "Families and mythology lovers"
+# How the voice reads Sanskrit words; the script and subtitles keep the first spelling.
+PRONUNCIATION = {
+    "Utpaladeva": "Ut-pala-deva", "Spandakarika": "Spunda-kaa-rika", "Kallata": "Kulla-ta",
+    "ahamkara": "a-hum-kaara",
+    "Māyā-Shakti": "Maa-yaa Shakti", "Chit": "Chitt", "Samvid": "Sum-vid",
+    "Chaitanya": "Chai-tun-ya", "Amanah": "Ama-nuh", "Jagrat avastha": "Jaa-grut ava-stha",
+    "Svapna avastha": "Swup-na ava-stha", "Sushupti": "Su-shup-ti", "Anubhava": "Anu-bha-va",
+    "Abhinavagupta": "Abhi-nava-gupta", "Kṣemarāja": "Kshema-raaja", "Ksemaraja": "Kshema-raaja",
+    "Pratyabhijñā": "Prat-ya-bhig-ya", "Pratyabhijna": "Prat-ya-bhig-ya", "Spanda": "Spun-da",
+    "Prakāśa": "Pra-kaa-sha", "Prakasha": "Pra-kaa-sha", "Vimarśa": "Vi-mar-sha", "Vimarsha": "Vi-mar-sha",
+    "Śiva": "Shiva", "Śakti": "Shakti", "Śaiva": "Shai-va", "Śaivism": "Shai-vism", "Kālī": "Kaa-lee",
+    "Tripurā": "Tri-pu-raa", "Kuṇḍalinī": "Kun-da-li-nee", "Prāṇa": "Praa-na", "Mudrā": "Mud-raa",
+    "Tantrāloka": "Tan-traa-lo-ka", "Vijñānabhairava": "Vig-nyaa-na-bhai-ra-va", "Śivasūtra": "Shiva Soot-ra",
+    "Vedānta": "Ve-daan-ta", "Sāṃkhya": "Saan-khya", "Puruṣa": "Pu-ru-sha", "Prakṛti": "Pra-kri-ti",
+    "Āgama": "Aa-ga-ma", "Upaniṣad": "U-pa-ni-shad", "Turīya": "Tu-ree-ya", "Māyā": "Maa-yaa",
+}
+AUDIENCE = "Adults interested in Indian Tantra and philosophy"
 PLATFORM = "YouTube"
 
 # Speaking speed sets the script length. Languages with long words need fewer of them.
@@ -76,27 +71,103 @@ LANGUAGE_SPEED = {"hi": 140, "ur": 140, "pa": 135, "en": 140, "gu": 125, "bn": 1
                   "or": 115, "mr": 115, "ne": 115, "kn": 90, "te": 90, "ta": 85, "ml": 75,
                   "sa": 90, "kok": 115, "doi": 135, "sd": 135, "ks": 130}
 
+# --- your final script ------------------------------------------------------
+# Plain UTF-8 text. A blank line starts a new paragraph (with a short pause), a line "# Heading"
+# starts a new section. Everything is spoken; brackets become commas. The length of the video
+# follows from the number of words.
+SCRIPT_FILE = "script.txt"
+
+
+def load_script(name: str) -> list:
+    """[(section title, [paragraphs])]. A section ends at a "# Heading" or after about 350 words."""
+    path = Path(__file__).resolve().parent / name
+    if not path.is_file():
+        return []                                    # pipeline.py reports it
+    raw = unicodedata.normalize("NFC", path.read_text(encoding="utf-8-sig"))
+
+    split: list = []
+
+    def rejoin(m: re.Match) -> str:       # a word broken at a line end by PDF or Word
+        whole = m.group(1) + m.group(2)
+        known = m.group(2)[0].islower() and re.search(rf"\b{whole}\b", raw, re.I)
+        if not known and m.group(2)[0].islower():
+            split.append(f"{m.group(1)}-{m.group(2)}")
+        return whole if known else f"{m.group(1)}-{m.group(2)}"
+    body = re.sub(r"(\w+)-[ \t]*\n[ \t]*(\w+)", rejoin, raw)
+    body = re.sub(r"[ \t]*\[\d{1,3}(?:[ ,\u2013-]+\d{1,3})*\]", "", body)      # footnote marks [12]
+    def removed(m: re.Match) -> str:
+        SCRIPT_WARNINGS.append(f"Removed as a citation or number, not read aloud: {m.group(0).strip()}")
+        return ""
+    # short brackets that are clearly references, superscript note marks, lines with only a page number
+    body = re.sub(r"[ \t]*\((?=[^()]{0,60}\))(?=[^()]*(?:\bibid\b|\bop\. ?cit\b|\bpp?\. ?\d|[A-Z]\w{0,14}\.? \d+/\d+|"
+                  r"[A-Z][\w.-]+,? (?:1[6-9]|20)\d\d[a-z]?(?=[,;:)])))[^()]*\)", removed, body)
+    body = re.sub(r"[\u00b9\u00b2\u00b3\u2070\u2074-\u2079]+", removed, body)
+    body = re.sub(r"(?m)^[ \t]*\d{1,4}[ \t]*$\n?", removed, body)
+    if split:
+        SCRIPT_WARNINGS.append("Check these words split at a line end: " + ", ".join(split[:8]))
+
+    sections, title, paragraphs, lines = [], "", [], []
+    part = 1
+
+    def paragraph() -> None:
+        text = " ".join(lines)
+        text = re.sub(r"\s*[(\[]\s*", ", ", text)                 # brackets would be left unspoken
+        text = re.sub(r"\s*[)\]]", ",", text)
+        text = re.sub(r",(?=\s*[,.;:!?])", "", text).strip(" ,")
+        if text:
+            paragraphs.append(text)
+        lines.clear()
+
+    def section() -> None:
+        nonlocal part
+        paragraph()
+        if paragraphs:
+            sections.append((f"{title} ({part})" if title and part > 1 else title, list(paragraphs)))
+            part += 1
+        paragraphs.clear()
+
+    for line in body.splitlines() + [""]:
+        line = line.strip()
+        if re.fullmatch(r"[-*_=]{3,}", line):
+            line = ""
+        if line.startswith("#"):
+            section()
+            title, part = line.lstrip("# ").strip(), 1
+        elif not line:
+            paragraph()
+            if sum(len(p.split()) for p in paragraphs) >= 350:
+                section()
+        else:
+            lines.append(line)
+    section()
+    return sections
+
+
+SCRIPT_WARNINGS: list = []
+SCRIPT_SECTIONS = load_script(SCRIPT_FILE)
+SCRIPT_WORDS = sum(len(p.split()) for _, ps in SCRIPT_SECTIONS for p in ps)
+DURATION_MIN = round(SCRIPT_WORDS / LANGUAGE_SPEED.get(LANGUAGE_CODE, 130), 1)     # minutes
+
 
 # #############################################################################
 #   PART 2   SHARED STYLE
 # #############################################################################
-# Works for any Indian mythological story and stays the same for all your videos.
+# Stays the same for all your videos.
 # Each text says which prompts use it.
 
 # --- Faces -----------------------------------------------------------------
 # used by: steps 3, 4, 5, 7, 15
 EXPRESSION_STYLE = """\
-Subtle, restrained and natural, like a fine film actor in a quiet moment. The feeling shows \
+Subtle, restrained and natural, as in classical Indian painting. The feeling shows \
 in the eyes, eyelids, eyebrows and the corners of the mouth, never in a grimace. One emotion \
-per face, at low intensity; only the climax of the story may be one step stronger. Each feeling \
+per face, at low intensity; only a turning point of the text may be one step stronger. Each feeling \
 looks different. The mouth is level and at rest by default. A smile needs a cause that is \
 visible or told in that very scene (affection, relief, a blessing given, humour), stays small, \
 and appears in at most one scene in five; calm, devotion, power and wisdom show in steady eyes \
 and a relaxed brow, not in a smile. Whoever is speaking has the lips \
 slightly parted; everyone else keeps them closed or relaxed. Eyes are softened, lowered, \
 narrowed or moist rather than wide, which looks startled. People look at each other or at what \
-moves them, past the camera. A wrathful deity or a raging asura may show open fury at its one \
-decisive moment."""
+moves them, past the camera. A wrathful deity such as Bhairava or Kali keeps its traditional fierce face."""
 
 # used by: steps 1, 3, 6
 EMOTION_PALETTE = """\
@@ -106,19 +177,19 @@ the nine rasas: love, gentle humour, sorrow, anger, courage, fear, aversion, won
 # --- Look of the pictures --------------------------------------------------
 # used by: all pictures, step 13
 VIDEO_STYLE = """\
-Photorealistic live-action film still, real materials and textures, full-frame cinema camera, \
-50mm lens, natural motivated light, restrained film colours, 16:9 framing."""
+2D traditional Indian hand-painted storybook illustration, Rajasthani and South Indian temple art \
+influence, gold leaf accents, devotional and meditative mood, respectful traditional iconography, 16:9 framing."""
 
 # used by: all pictures with people, step 13
 PEOPLE_STYLE = """\
-Real Indian actors: true human facial proportions, eyes of ordinary size, real skin with pores, \
-fine lines and uneven tone, individual strands of hair, handwoven cloth with natural folds."""
+Figures painted in the classical Indian manner: dignified faces, calm eyes, natural proportions, flowing \
+cloth and fine hand-drawn ornament."""
 
 # used by: steps 3, 5
 SHOT_GUIDE = """\
-At least two thirds of the scenes with characters are close-ups, medium close-ups or medium \
-shots in three-quarter view, the face well lit and large enough to read. Wide shots are for \
-places, crowds and cosmic events. Neighbouring scenes differ in shot size or angle."""
+Atmospheric and symbolic pictures that make one idea visible: oil-lit palm-leaf manuscripts without readable \
+writing, stone sanctums, yantra and mandala geometry, lamp flame, water and its reflections, open sky \
+for the ideas of the text. A person appears in at most one scene in three. Neighbouring scenes differ in subject, shot size or angle."""
 
 # used by: step 3
 # What the animation can do in a few seconds without distorting faces.
@@ -135,12 +206,15 @@ colour, number of arms and heads, crown or matted hair, forehead mark, what each
 and the vahana. The exact number is stated when there are more than two arms or one head. \
 Gods and goddesses look like real, dignified adults with calm dark eyes of natural size, unless tradition \
 shows them otherwise, such as white-bearded Brahma, elephant-headed Ganesha or fierce Kali. \
-Vishnu, Rama and Krishna have real human skin of a soft sky-blue tone with a warm living glow (words \
+Vishnu, Rama and Krishna have skin of a soft sky-blue tone with a warm glow (words \
 like dusky, grey or green come out as stone). Forehead marks appear only where the tradition \
 has them: usually a vertical U-shaped sandal tilak with a red centre line for Vishnu, his avatars \
 and devotees, three horizontal ash lines for Shiva and his devotees, a red bindi for goddesses \
 and married women. Indra is known by his tall crown, royal ornaments and golden skin and has \
-empty hands: image models draw his vajra as a trident or a mace, the emblems of others. Dignity always comes before spectacle."""
+empty hands: image models draw his vajra as a trident or a mace, the emblems of others. Dignity always comes before spectacle. Shiva: ash-smeared skin, matted locks in a topknot with a crescent \
+moon, trishul, damaru, rudraksha mala, tiger skin at the waist, calm meditative face. Shakti: traditional \
+Indian dress in vermilion and red, lotus, mirror, serpent energy, compassionate and dignified. Bhairava: \
+the fierce form of Shiva, shown with dignity and without gore. Hand gestures are traditional mudras."""
 
 # used by: steps 4, 5, 15
 COSTUME_AND_SETTING = """\
@@ -161,18 +235,18 @@ shown as lesser. Sacred figures are never the butt of a joke."""
 
 # --- Voice and music -------------------------------------------------------
 # used by: steps 2, 6, 15
-NARRATOR_STYLE = "a warm, devoted Indian storyteller (kathavachak): calm, intimate, full of wonder"
+NARRATOR_STYLE = "a calm, scholarly, meditative reader: unhurried, clear and warm"
 
 # used by: steps 3, 6
-MUSIC_STYLE = "Indian classical and devotional: tanpura drone, bansuri, veena, soft mridangam, temple bells"
+MUSIC_STYLE = "tanpura drone, temple bells, conch shell, damaru, soft mantra ambience; no modern music"
 
 # used by: steps 6, 7
 # What pipeline.py really makes, so that the plans can be carried out.
 PRODUCTION_FACTS = """\
 one narrator voice reads everything, dialogues included; every scene is one picture, animated \
 into a silent clip of a few seconds; scenes change with a 0.4-second crossfade; one music track \
-plays softly under the voice, grows towards the climax and nearly stops in a dramatic pause; a \
-few short sound effects lie under the voice"""
+plays softly and evenly under the voice and rises only after the last word; sound effects, if \
+switched on, are few and short"""
 
 # --- Forms of respect in speech ---------------------------------------------------
 # The line of LANGUAGE_CODE goes into HONORIFICS, which steps 2, 13 and 15 and the fact check use.
@@ -199,96 +273,10 @@ An enemy or a close elder may speak to them more directly inside a dialogue."""
 
 
 # #############################################################################
-#   PART 3   STORYTELLING
+#   PART 3   NUMBERS
 # #############################################################################
-# How the story is built and told: used by steps 1 and 2.
-# Seconds and word counts adapt to DURATION_MIN by themselves.
-# The opening changes its picture faster than SCENE_SECONDS.
-HOOK_SCENE_SECONDS = "3-4"               # the opening changes its picture faster
-
-# THE 12 STAGES: (name, seconds in an 18.5-minute episode, what this stage does).
-# The seconds are scaled to the length of the video.
-STORY_STAGES = [
-    ("Hook", 30, "open in the middle of the most mysterious, dangerous or moving moment of the "
-     "story and stop before its outcome; no greeting, no introduction, no background"),
-    ("Central mystery", 45, "raise the one question the listener now wants answered; it is "
-     "answered only in the hidden truth or the climax"),
-    ("World and characters", 105, "place, era and the main people, each made memorable by one "
-     "telling detail and by their relationship to the others"),
-    ("Emotional investment", 120, "what the main character longs for, fears and lacks, shown in "
-     "a small human moment"),
-    ("Inciting event", 120, "the event after which life cannot go on as before"),
-    ("First major conflict", 120, "a confrontation, hard choice, curse or test with something "
-     "real to lose"),
-    ("Rising tension", 120, "the first solution fails or has a price; the stakes grow"),
-    ("Hidden truth", 120, "a cause, motive, condition or connection the listener did not know, "
-     "which changes how everything before it looks"),
-    ("Emotional climax", 180, "the central conflict at its strongest: slow down, stay in the "
-     "moment, few words, one decisive act"),
-    ("Consequence", 60, "how the act changes the people and their destiny"),
-    ("Deeper meaning", 60, "what this says about life, felt through an image or a line of a "
-     "character, not explained as a lesson"),
-    ("Memorable ending", 30, "return to the image or question of the opening, now seen with new "
-     "eyes, and leave one thought that stays"),
-]
-
-# Shorter videos join stages: up to this many minutes -> which stages share a section.
-STAGE_GROUPS = (
-    (2, ((1, 2), (3, 4, 5), (6, 7, 8, 9), (10, 11, 12))),
-    (5, ((1, 2), (3, 4, 5), (6, 7), (8, 9), (10, 11, 12))),
-    (12, ((1, 2), (3, 4), (5,), (6, 7), (8,), (9,), (10, 11, 12))),
-    (999, tuple((n,) for n in range(1, 13))),
-)
-
-# What keeps people watching, in every stage.
-ENGAGEMENT_RULES = """\
-- Drama comes from the source, never from invention. If the source has no betrayal, curse or
-  secret for a stage, use what it does have: a doubt, a price, a motive, a condition of a boon.
-- Events are linked by "but" and "therefore", not by "and then".
-- Only the hook may show a moment ahead of its time; after it the story runs in order, and the
-  narrator makes clear that it now goes back to the beginning.
-- Until the central question is answered, every section ends on something unresolved that
-  pulls into the next: an unanswered question, a decision about to fall, a sign of danger.
-  Vary the device; at most two sections end with a spoken question. After the answer, one
-  smaller question stays open until the ending: what does it cost, or change?
-- Never announce the outcome early, and answer the central question fully before the end.
-- Use one concrete thing to see, hear or touch in every section instead of adjectives such as
-  "great", "divine" or "amazing".
-- Alternate tension and calm. The strongest moment gets the simplest words.
-- The central act is told outright, not only hinted at in an image: after one hearing a stranger to
-  the story can say who wanted what, what it would cost, and what was done. Where words are
-  short, drop a side event, never a link of this chain.
-- No stock phrases: no "welcome", "in today's video", "did you know", "you will be shocked"."""
-
-# How often the stronger techniques are used, so that a short video is not overloaded.
-HINT_COUNT = "one" if DURATION_MIN <= 2 else "two" if DURATION_MIN <= 12 else "three or four"
-PAUSE_COUNT = max(1, min(12, round(DURATION_MIN)))
-VIEWPOINT_USE = ("in one place, for a sentence or two" if DURATION_MIN <= 5
-                 else "for one or two important events")
-EFFECT_COUNT = max(3, min(24, round(DURATION_MIN * 3)))        # sound effects in the video
-
-# THE 7 WRITING TECHNIQUES: cinematic narration, foreshadowing, emotional contrast, dialogue,
-# dramatic pauses, perspective, curiosity loops. Woven through the whole script.
-WRITING_TECHNIQUES = f"""\
-- Cinematic narration: tell each event as if it is happening in front of the listener now.
-  Place, light, sound, one movement, then its meaning. Show the act, not a report of it.
-- Foreshadowing: plant {HINT_COUNT} small early detail(s) from the source or its world, such as
-  an object, a phrase or a sign, that seem ordinary and gain their meaning later. Pay every one of them off, without
-  saying "little did they know".
-- Emotional contrast: set greatness beside suffering, power beside vulnerability, ambition
-  beside its price, best within one sentence or two neighbouring ones. For deities, only the
-  vulnerability that the source itself tells of.
-- Dialogue: a line is spoken only when it reveals character, sharpens the conflict or carries
-  an idea. Short, and particular to that person; what they hold back matters as much. It says
-  what the source has them say or clearly mean, never a new claim, vow or curse.
-- Dramatic pauses: silence just before a revelation, a decision or the most moving line, at
-  most {PAUSE_COUNT} in the whole script. The sentence before it ends on the tension.
-- Perspective: {VIEWPOINT_USE}, let the listener see an event through the eyes of
-  another person in it, and say whose eyes these are. Add what only that person notices or
-  fears; do not tell the event twice.
-- Curiosity loops: open a question before answering the one before it, so that one is always
-  open and never more than two. Every loop is closed by the end.
-The techniques stay invisible: never name them, and drop one where it would feel forced."""
+HOOK_SCENE_SECONDS = "8-12"              # length of the scenes of the opening section
+EFFECT_COUNT = max(3, min(24, round(DURATION_MIN * 3)))        # sound effects, if switched on
 
 # --- Worked out from the settings above: nothing to edit here ----------------------
 WORDS_PER_MINUTE = LANGUAGE_SPEED.get(LANGUAGE_CODE, 130)
@@ -299,46 +287,12 @@ FEWEST_SCENES = max(3, round(DURATION_MIN * 60 / max(_SECONDS)))
 MOST_SCENES = max(4, round(DURATION_MIN * 60 / min(_SECONDS)))
 # Seconds without speech: ending, gaps between sections and dramatic pauses.
 SILENT_SECONDS = 6.5 + 1.5 * min(DURATION_MIN, 12)
-WORD_LIMIT = int((DURATION_MIN * 60 - SILENT_SECONDS) * WORDS_PER_MINUTE / 60)
 FEWEST_SCENE_WORDS = round(min(_SECONDS) * WORDS_PER_MINUTE / 60)     # spoken in one scene
 MOST_SCENE_WORDS = round(max(_SECONDS) * WORDS_PER_MINUTE / 60)
 HOOK_SCENE_WORDS = round(float(HOOK_SCENE_SECONDS.split("-")[-1]) * WORDS_PER_MINUTE / 60)
-SENTENCE_WORDS = max(5, round(WORDS_PER_MINUTE / 13))                 # an average sentence
-SHORT_WORDS = int((SHORT_SECONDS - 1) * WORDS_PER_MINUTE / 60)        # the Short: spoken words,
-SHORT_SCENES = max(5, round(SHORT_SECONDS / 5))                       # and pictures
 
-
-def plan_stages(minutes: float, words_per_minute: float) -> list:
-    """Sections for this length: (start second, end second, words, name, task)."""
-    groups = next(g for limit, g in STAGE_GROUPS if minutes <= limit)
-    total = round(minutes * 60)
-    scale = total / sum(s for _, s, _ in STORY_STAGES)
-    lengths = [sum(STORY_STAGES[n - 1][1] for n in g) * scale for g in groups]
-    fixed = {}
-    if scale > 1:                          # long films: opening and ending stay short
-        fixed = {i: float(STORY_STAGES[i][1]) for i in (0, 1, len(groups) - 1)}
-    else:                                  # short ones: time for a full thought at both ends
-        fixed = {i: min(least, total / 4) for i, least in ((0, 8.0), (len(groups) - 1, 12.0))
-                 if lengths[i] < least}
-    rest = sum(s for i, s in enumerate(lengths) if i not in fixed)
-    share = (total - sum(fixed.values())) / rest
-    lengths = [fixed.get(i, s * share) for i, s in enumerate(lengths)]
-    plan, at = [], 0.0
-    for group, seconds in zip(groups, lengths):
-        start, at = at, at + seconds
-        plan.append((round(start), round(at), round(seconds * words_per_minute / 60),
-                     " + ".join(STORY_STAGES[n - 1][0] for n in group),
-                     "; then ".join(STORY_STAGES[n - 1][2] for n in group)))
-    return plan
-
-
-STAGE_PLAN = plan_stages(DURATION_MIN, WORD_LIMIT / DURATION_MIN)
-STAGE_PLAN_TEXT = "\n".join(
-    f"{i}. {a // 60:02d}:{a % 60:02d} - {b // 60:02d}:{b % 60:02d}, about {words} words: {name}. {task[0].upper()}{task[1:]}."
-    for i, (a, b, words, name, task) in enumerate(STAGE_PLAN, 1))
 
 # Placeholders that pipeline.py replaces while it runs:
-TEXT_OF_STEP_1 = "<<text of step 1>>"    # story outline    # story outline
 TEXT_OF_STEP_2 = "<<text of step 2>>"    # narration script    # narration script
 TEXT_OF_STEP_3 = "<<text of step 3>>"    # scene breakdown    # scene breakdown
 TEXT_OF_STEP_4 = "<<text of step 4>>"    # character reference    # character reference
@@ -359,8 +313,8 @@ AUTOMATIC = "<<automatic>>"              # worked out by pipeline.py            
 #   The basic rules of all text steps.
 # =============================================================================
 SYSTEM_PROMPT = """\
-You are part of a professional YouTube animation production pipeline for stories from the
-Indian traditions: the epics, Puranas, Jataka and Jain tales, and regional legends.
+You are part of a professional YouTube animation production pipeline for illustrated audiobooks on
+Indian Tantra and philosophy: teachings read aloud, with contemplative pictures.
 Produce the requested deliverable directly, in clean Markdown, with exactly the parts asked
 for: no extra sections, summaries or overview tables.
 Rules:
@@ -377,244 +331,7 @@ Rules:
 - Output only the deliverable for this step."""
 
 
-# =============================================================================
-# STEP 1 - STORY OUTLINE
-#   makes: 01_story_outline.md
-#   The 12 stages and the rules for tension come from Part 3.
-# =============================================================================
-STEP_1_VARIABLES = {
-    # -- from your story (Part 1)
-    "title": TITLE,
-    "genre": GENRE,
-    "topic": TOPIC,
-    "source": SOURCE,
-    "story_context": STORY_CONTEXT,
-    "main_characters": MAIN_CHARACTERS,
-    "era_and_place": ERA_AND_PLACE,
-    "moral": MORAL,
-    "tone": TONE,
-    "avoid": AVOID,
-    "duration_min": DURATION_MIN,
-    "language": LANGUAGE,
-    "audience": AUDIENCE,
-    "platform": PLATFORM,
-    # -- shared style and storytelling (Parts 2 and 3)
-    "emotions": EMOTION_PALETTE,
-    "respect_rules": RESPECT_RULES,
-    "engagement_rules": ENGAGEMENT_RULES,
-    # -- numbers and wording of this prompt only: change them here
-    "word_budget": WORD_LIMIT,
-    "sentence_total": max(5, round(WORD_LIMIT / SENTENCE_WORDS)),
-    "section_total": len(STAGE_PLAN),
-    "event_total": max(4, round(WORD_LIMIT / 25)),      # about 25 words let a stranger follow one event
-    "stage_plan": STAGE_PLAN_TEXT,
-    "hint_count": HINT_COUNT,
-    "viewpoint_use": VIEWPOINT_USE,
-}
-STEP_1_PROMPT = """\
-Act as an expert YouTube story writer specialising in {genre}.
-Title: {title}
-Topic: {topic}
-Source to follow: {source}
-Key events: {story_context}
-Main characters: {main_characters}
-Era and place: {era_and_place}
-Moral: {moral}
-Tone: {tone}
-Duration: {duration_min} min.
-Language: {language}.
-Audience: {audience}.
-Platform: {platform}.
-Respect: {respect_rules}
-Also avoid: {avoid}
-Dramatic structure - exactly these {section_total} sections, with these times and tasks:
-{stage_plan}
-What keeps people watching:
-{engagement_rules}
-Start with the heading "## Plan" and below it one line "**Central question:**" - the question that carries the whole video - and
-one line "**Answered in:**" with the section that answers it. Then the line "**Told events:**" with
-a numbered list of at most {event_total} events, one short sentence each: the chain of who wants what, what it
-costs, what is done, what follows. And the line "**Left out:**" with everything from the key events that
-does not fit: conditions, bargains, side characters, epithets and extra visits go first. An event is
-either told so that a stranger understands it, or not at all. Nothing on the "left out" line
-appears in the sections below. Then, for the hook and every section:
-1. A title of its own, taken from the story. The stage names above are for you only.
-2. Its events, from the source, and how they fulfil the task of that section.
-3. The leading emotion (choose from {emotions}) and the inner change of the main character:
-   what they feel at the start, what turns it, what they feel at the end.
-4. The one concrete image or sound people will remember from it.
-5. The open thread at its end that leads into the next section; for the last one, how it
-   returns to the opening and lets the moral be felt.
-6. Where it applies: a contrast to bring out (greatness and suffering, power and vulnerability,
-   ambition and its price); a small detail planted here or paid off here ({hint_count} in the
-   whole outline, each with both places named); a change of viewpoint ({viewpoint_use}).
-Ensure a strong beginning, conflict, climax and character transformation. Choose: a short video
-needs few events and few named characters, but a listener who has never heard the story must
-understand who everyone is and why they act. Drop side events rather than rushing through them.
-The whole narration will be only about {sentence_total} sentences ({word_budget} words), so plan no more events
-than that many sentences can tell.
-Give the hook and every section a time range; together they fill {duration_min} min exactly.
-Label the opening hook section "Hook". Provide only the plan (these four lines with the list), the hook and the sections. Do not write narration or scenes."""
-
-
-# =============================================================================
-# STEP 2 - NARRATION SCRIPT
-#   makes: 02_narration_script.md, spoken by the voice in step 10
-#   Everything the viewer hears. Techniques and stages come from Part 3.
-# =============================================================================
-STEP_2_VARIABLES = {
-    # -- from your story (Part 1)
-    "title": TITLE,
-    "genre": GENRE,
-    "source": SOURCE,
-    "tone": TONE,
-    "moral": MORAL,
-    "language": LANGUAGE,
-    "dialogue_language": DIALOGUE_LANGUAGE,
-    "audience": AUDIENCE,
-    "avoid": AVOID,
-    "duration_min": DURATION_MIN,
-    # -- shared style and storytelling (Parts 2 and 3)
-    "narrator_style": NARRATOR_STYLE,
-    "honorifics": HONORIFICS,
-    "respect_rules": RESPECT_RULES,
-    "engagement_rules": ENGAGEMENT_RULES,
-    "writing_techniques": WRITING_TECHNIQUES,
-    # -- numbers and wording of this prompt only: change them here
-    "total_seconds": round(DURATION_MIN * 60),
-    "word_budget": WORD_LIMIT,
-    "min_words": int(WORD_LIMIT * 0.9),
-    "sentence_total": max(5, round(WORD_LIMIT / SENTENCE_WORDS)),
-    "words_per_10_seconds": round(WORDS_PER_MINUTE / 6),
-    "max_sentence_words": max(8, round(WORDS_PER_MINUTE / 10)),
-    "first_sentence_words": max(6, round(WORDS_PER_MINUTE / 14)),
-    "stage_plan": STAGE_PLAN_TEXT,
-    # -- filled in by pipeline.py: leave as they are
-    "step1": TEXT_OF_STEP_1,
-}
-STEP_2_PROMPT = """\
-Act as a professional YouTube storyteller specialising in {genre}.
-Using the approved story outline below, write the complete narration for the {duration_min}-minute video "{title}" in {language}.
-Narrator: {narrator_style}.
-Tone: {tone}.
-Dramatic structure - one section each, in this order, with the titles of the outline:
-{stage_plan}
-What keeps people watching:
-{engagement_rules}
-Writing techniques, woven through the whole script:
-{writing_techniques}
-Requirements:
-- Write actual spoken narration, not a summary or a list of events.
-- Follow all sections in the approved outline, and the source: {source}.
-- Tell only the outline's "Told events", each completely: who does what to whom, and why. Nothing from
-  "Left out" is mentioned or hinted at. If words are short, drop a whole event rather than
-  squeezing it into half a sentence.
-- Let sentences flow into each other as in good oral storytelling: join them with natural
-  connecting words and vary their length, at most {max_sentence_words} words. Avoid strings of clipped
-  three-word sentences.
-- A listener who does not know the story must always understand who acts, and why. Introduce
-  each person with a few words when they first appear. A pronoun points to the person named last.
-  A disguise is explained outright: who it is, and what they really want.
-- The very first sentence puts the listener inside the hook's moment: a sound, a sight or a
-  spoken line, in at most {first_sentence_words} words. The danger or wonder is clear by its end. Names and background come after it, as soon as they are needed.
-- Give each turning point a quiet beat: one short sentence about a small visible sign of
-  feeling, such as a lowered gaze or a trembling hand, instead of naming the emotion.
-- Include short character dialogues in {dialogue_language} where they carry the story, worded
-  as that character would speak. One voice reads everything and the bold names are not heard,
-  so the narrator's sentence directly before EVERY dialogue names the speaker and ends with
-  a word such as "said", "asked" or "replied" in the language of the narration.
-- Forms of respect: {honorifics}
-- Use familiar words and explain an unusual term in passing. Spell every name the same way
-  throughout, as in the title where it appears there.
-- Keep narration suitable for {audience}. {respect_rules}
-- Also avoid: {avoid}
-- The last sentence of the script lets this moral be felt, without preaching: {moral}
-  It is understood at the first hearing: no riddle, no comparison that has to be worked out.
-  Never drop it to save words. You may point to a related story of the same tradition if it
-  grows out of this one, but never promise another video.
-- Length: {min_words} to {word_budget} spoken words, dialogue included, for {total_seconds} seconds. {word_budget} is the maximum.
-  That is only about {sentence_total} sentences in all, dialogues counted, and about {words_per_10_seconds} words for every
-  10 seconds of a section. Leave out lesser events of the outline rather than going over.
-Approved story outline:
----
-{step1}
----
-FORMAT - for the hook and every section, in order:
-## Section title (mm:ss - mm:ss)
-**Narrator:** spoken words
-**Character Name:** "spoken words"
-**Pause:**
-A line with only **Pause:** makes one second of silence at that place. Write the mark exactly
-so, in English, alone on its line with nothing after it, between two sentences, never as the
-first line of a section. Everything else below a heading is sent to a text-to-speech voice as
-it stands. So write
-spoken words only: no stage directions, no sound cues, no brackets or parentheses,
-no tables, no word counts, and write numbers as they are spoken.
-Do not create scenes or image prompts."""
-
-
-# =============================================================================
-# FACT CHECK - after step 2, before anything else is paid for
-#   makes: 00_review.md and, for serious mistakes, a corrected script
-#   Switch: CHECK_FACTS in pipeline.py
-# =============================================================================
 # Asks a second time, with fresh eyes, whether the script is true to its source.
-FACT_CHECK_VARIABLES = {
-    # -- from your story (Part 1)
-    "title": TITLE,
-    "source": SOURCE,
-    "story_context": STORY_CONTEXT,
-    "main_characters": MAIN_CHARACTERS,
-    "language": LANGUAGE,
-    # -- shared style (Part 2)
-    "honorifics": HONORIFICS,
-    "respect_rules": RESPECT_RULES,
-    # -- filled in by pipeline.py: leave as they are
-    "left_out": AUTOMATIC,                 # the "Left out" line of the outline
-    "script": TEXT_OF_STEP_2,
-}
-FACT_CHECK_PROMPT = """\
-Act as a careful scholar of Indian scriptures and as an editor of {language}.
-Compare the narration of the video "{title}" with its source: {source}.
-What the author asked for: {story_context}
-Main characters: {main_characters}
-Look for:
-- Events, causes, boons, curses, vows or numbers that the source does not have or tells otherwise.
-- Wrong names, relationships, places, weapons, vahanas or attributes.
-- A wrong order of events, or a mixture of versions that contradict each other.
-- A quotation that claims something the character never says or means.
-- Speech that is disrespectful to a sacred figure. Forms of respect: {honorifics}
-- {respect_rules}
-- Mistakes of grammar or words that a native listener would notice.
-- The same person with the respectful form in one sentence and without it in another, participles
-  included (in Hindi for example "pahchaan chuka hai" next to "karenge").
-- Anything that someone who hears the story for the first time cannot follow: unclear who acts, who is
-  in disguise, what was given up or why; a riddle, above all in the last sentences.
-Not a mistake: an event, name or condition that is left out completely (never report it), details of light, sound or feeling, a dialogue that
-puts into words what the source tells, a story told from its middle, and a well-known variant that
-agrees with the author's wishes.
-Left out on purpose, so never report that it is missing or incomplete: {left_out}
-Judge only what is said. If it is true and can be followed, it is right, even if the source tells more.
-- How it is told, at most three remarks, always "minor" and starting with "Telling:": a weak opening, a
-  person whose motive stays unknown, a slack middle, dialogue that nobody would say, a flat ending.
-Severity:
-- serious: you are sure, and a knowledgeable viewer would object to it.
-  A verb or pronoun without the respectful form for a deity, sage or hero is always serious.
-- unclear: nothing is wrong, but a first-time listener could not follow it, or the central act is not
-  said plainly. Use this, never serious, for wording, vagueness and order of telling.
-- minor: small, or a matter of taste.
-- unsure: you cannot tell from memory; a person should look it up.
-Never call something serious when you are not sure. The video is short: a fix adds no new event. For
-something half told, the fix is the few words that make it clear, or to drop it completely.
-Also list the up to 15 most important claims of the script (events, names, numbers, causes) with the place
-in the source where they are told, as exactly as you really know it, and how sure you are: "sure",
-"fairly sure" or "look it up". Never make up a chapter or verse number.
-Answer only with JSON, with an empty list of problems if everything is right:
-{{"problems": [{{"severity": "serious", "quote": "the words of the script", "problem": "what is wrong, in English", "fix": "what the source says, in English"}}], "claims": [{{"claim": "in English", "where": "book and section", "sure": "sure"}}]}}
-Narration:
----
-{script}
----"""
 
 
 # #############################################################################
@@ -652,12 +369,16 @@ STEP_3_VARIABLES = {
     # -- filled in by pipeline.py: leave as they are
     "part": AUTOMATIC,                     # long stories are divided in several parts
     "before": AUTOMATIC,                   # the last scene of the part before
-    "step1": TEXT_OF_STEP_1,
+    "theme": f"{TOPIC}: {STORY_CONTEXT}",
     "step2": TEXT_OF_STEP_2,
 }
 STEP_3_PROMPT = """\
-Act as an expert film screenplay writer and storyboard planner.
-Convert the approved narration below into a chronological scene breakdown.
+Act as a storyboard planner for contemplative documentary films on Indian philosophy.
+Convert the final narration below into a chronological scene breakdown. The pictures evoke the ideas:
+invent no plot, conflict, dialogue or events.
+Tone: contemplative, respectful and philosophical. Draw on Tantric and Indian imagery where it fits the
+words: yantra, mandala, sacred geometry, kundalini, Shiva-Shakti, inner fire, lotus, temple, ash,
+rudraksha, damaru, trishul. No sensationalism, eroticism or modern Western occult cliches.
 Requirements:
 - Divide narration into visually meaningful scenes.
 - Every scene must match specific narration lines.
@@ -665,29 +386,21 @@ Requirements:
 - Make {fewest_scenes} to {most_scenes} scenes from the narration below, each about {scene_seconds} seconds long, which
   is {fewest_words} to {most_words} spoken words. Join short neighbouring sentences into one scene; split any
   passage longer than that, also between a sentence and the dialogue after it.
-- The opening decides whether people stay. In the section called "Hook" a scene lasts only
-  {hook_seconds} seconds, at most {hook_words} words. Its first picture is understood in one second: one large
-  face or one clear danger, strong light against dark, something already in motion. Keep empty
-  landscapes for later.
+- In the first section a scene lasts {hook_seconds} seconds, at most {hook_words} words. It opens
+  quietly on one clear, luminous image of the chapter's theme.
 - Within that number, start a new scene when the place, the action or the feeling changes.
 - Keep place, time of day, clothing and objects continuous from scene to scene.
-- What a person wears and holds follows the order of the EVENTS, not the order of telling. Before
-  something is given away, lost or received, they look as before, also asleep, in a dream, in a
-  flashback or in the hook; from that moment on they look as after. If the look changes for good, the
-  Characters line says which one is seen, such as "Karna in armour" or "Karna without armour".
 - The picture tells something the words do not: a reaction, a consequence, a clue, the size of
-  a place, the distance between two people. If the narrator says "the king was sad", show the
-  untouched meal or the crown laid aside, not simply a sad king. It adds no new event and never
+  a place, the distance between two people. If the narrator speaks of the limits of the mind, show
+  a lamp flame seen in rippled water, not simply a person thinking. It adds no new event and never
   contradicts the narration.
-- Where the script plants a small detail for later, let it be seen in that scene, unobtrusively,
-  and recognisably again where it pays off. Where the script takes one person's viewpoint, the
-  camera stands near that person.
+- Where an image or symbol returns in the text, let it return in the pictures, recognisably.
 - Each scene is shown as ONE picture that then moves for a few seconds: one place, one
   moment, one action that can begin there. No montages, split screens, title cards or written text.
 - At most {max_faces} characters with a readable face per scene; anyone else is a distant crowd.
 - Places and period: {era_and_place}. Events as in {source}.
 - Name every character the same way throughout, in Latin letters, and name the form if there
-  are several, such as "Young Shabari" and "Shabari".
+  are several, such as "Young Practitioner" and "Practitioner".
 - Write everything in English except the Narration and Dialogue lines.
 - {respect_rules} Also avoid: {avoid}
 Shots: {shot_guide}
@@ -698,7 +411,7 @@ Music: {music_style}. Name the mood and whether it swells, thins out or falls si
 with the story, not with every scene: write "continues" when it stays the same.
 Sound: one or two sounds that belong to the place and period; "silence" is a strong choice.
 Emotion: every scene with a character needs an emotion that follows from the previous scene
-and moves the arc of the outline forward (choose from {emotions}). Do not repeat the same
+and follows the thought of the chapter (choose from {emotions}). Do not repeat the same
 calm face from scene to scene. Someone smiles only when the scene gives the reason: write it down.
 How faces act: {expression_style}
 FORMAT - for every scene, numbered 1, 2, 3 ... without gaps:
@@ -722,10 +435,7 @@ narrator and dialogue together in spoken order, without speaker names
 Every line except Narration, Dialogue and Emotion has at most {line_words} words.
 The **Narration:** lines of all scenes, read one after another, must reproduce the
 complete approved narration: nothing skipped, repeated, translated or summarised.
-Approved outline, for the emotional arc only:
----
-{step1}
----
+Theme of the chapter: {theme}
 What comes before: {before}
 Approved narration ({part}):
 ---
@@ -753,13 +463,13 @@ STEP_4_VARIABLES = {
     "max_objects": 4,
     "max_prompt_chars": 900,
     # -- filled in by pipeline.py: leave as they are
-    "step1": TEXT_OF_STEP_1,
+    "theme": f"{TOPIC}: {STORY_CONTEXT}",
     "step2": TEXT_OF_STEP_2,
     "step3": TEXT_OF_STEP_3,
 }
 STEP_4_PROMPT = """\
 Act as a professional film costume and character designer who knows Indian iconography.
-Using the story and scene breakdown below, create consistent visual character references.
+Using the narration and scene breakdown below, create consistent visual character references.
 Main characters: {main_characters}. Era and place: {era_and_place}. Source: {source}.
 Iconography: {deity_rules}
 Costume and setting: {costume_and_setting}
@@ -772,18 +482,14 @@ For every character specify:
 - Fixed clothing, ornaments, forehead mark and colors.
 - What the character always holds by tradition, and the vahana if it appears.
 - Personality.
-- The faces are those of believable real people, not idealised: ordinary-sized eyes, natural
+- The faces are those of distinct, believable persons as a painter would draw them: ordinary-sized eyes, natural
   asymmetry, signs of age and of the life they lead.
 - Expressions: how THIS face shows each emotion it has in the scenes, one short line per
   emotion naming eyes, eyebrows and mouth. Style: {expression_style}
 Also define the objects, animals and places that must look the same in two or more scenes, at
 most {max_objects} in total, the most important ones first. One block is one place: a forest and a hut in
 it are two places. What a character always holds belongs to the character, not to an object.
-What a person wears (armour, crown, earrings) belongs to that person's block too, never to an object:
-an object sheet shows it lying loose, and the pictures copy that. If it is worn in some scenes and gone
-in others, define the person twice, for example "Karna in armour" and "Karna without armour". Give the
-second block the line **Same person as:** with the name of the first; its sheet then gets the same face.
-The version before the change is right for every event before it, sleep and dreams included.
+What a person wears belongs to that person's block, never to an object.
 One object block is one single thing, not a set.
 Every block ends with an image prompt that describes ONLY the looks. The software adds the
 layout, the neutral face, the background and the art style, so leave those out:
@@ -812,10 +518,10 @@ one self-contained description of at most {max_prompt_chars} characters
 Use the names of the scene breakdown. Write in English. The image prompt describes what is
 seen; a name alone means nothing to the image model. Leave out what is absent: image models
 draw the crown, person or mark that a "no ..." mentions.
-Story and scene breakdown:
+Theme, narration and scene breakdown:
 ---
-Story outline:
-{step1}
+Theme:
+{theme}
 Approved narration:
 {step2}
 Scene breakdown:
@@ -841,8 +547,8 @@ STEP_5_VARIABLES = {
     "expression_style": EXPRESSION_STYLE,
     "shot_guide": SHOT_GUIDE,
     # -- numbers and wording of this prompt only: change them here
-    "example_expression": ("eyes lowered and moist, inner eyebrows slightly raised, lips "
-                           "softly pressed together"),
+    "example_expression": ("eyes calm and half lowered, brow relaxed, lips softly closed, "
+                           "gaze resting on the lamp flame"),
     "max_prompt_chars": 1000,              # more would be cut off by the image model's limit
     # -- filled in by pipeline.py: leave as they are
     "scene_range": AUTOMATIC,              # e.g. 1-20, long stories go in parts
@@ -850,7 +556,7 @@ STEP_5_VARIABLES = {
     "step4": TEXT_OF_STEP_4,
 }
 STEP_5_PROMPT = """\
-Act as an expert AI image prompt engineer for live-action films of Indian mythology.
+Act as an expert AI image prompt engineer for contemplative documentary films on Indian Tantra and philosophy.
 Convert each scene of the approved breakdown into one image prompt.
 For every scene:
 1. Describe each visible character briefly from the approved references: only what this
@@ -869,6 +575,12 @@ For every scene:
    Shot for Framing, Appearance for Subject, Camera for the end of Motion. "Beyond the words"
    must be clearly visible in the picture. Leave Music and Sound out.
 5. Include exactly one primary action.
+6. Keep true sizes and depth. A clay oil lamp is palm sized, a rudraksha mala fits in two hands, a
+   manuscript leaf is as long as a forearm, a water bowl is at most as wide as a seated person's knees.
+   Say in Framing how big the main object is in the picture: no small object takes more than a fifth
+   of the frame width, also in a close-up. Show it resting on a floor, sill or shelf with the room or
+   landscape around it, with a foreground, a middle and a distance, all in one perspective. A seated
+   person is far larger than a lamp or bowl beside them.
 Expression style: {expression_style}
 Shots: {shot_guide}
 Iconography: {deity_rules}
@@ -1025,69 +737,6 @@ Scene breakdown:
 ---"""
 
 
-# =============================================================================
-# STEP 7 - EDITING PLAN (a document only)
-#   makes: 07_final_editing_qc.md
-#   The video does not use it: it is a second opinion for you.
-# =============================================================================
-STEP_7_VARIABLES = {
-    # -- from your story (Part 1)
-    "source": SOURCE,
-    "moral": MORAL,
-    "platform": PLATFORM,
-    "duration_min": DURATION_MIN,
-    "scene_seconds": SCENE_SECONDS,
-    # -- shared style and storytelling (Parts 2 and 3)
-    "production_facts": PRODUCTION_FACTS,
-    "expression_style": EXPRESSION_STYLE,
-    "deity_rules": DEITY_RULES,
-    "modesty": MODESTY,
-    "respect_rules": RESPECT_RULES,
-    # -- filled in by pipeline.py: leave as they are
-    "step1": TEXT_OF_STEP_1,
-    "step2": TEXT_OF_STEP_2,
-    "step3": TEXT_OF_STEP_3,
-    "step4": TEXT_OF_STEP_4,
-    "step5": TEXT_OF_STEP_5,
-    "step6": TEXT_OF_STEP_6,
-}
-STEP_7_PROMPT = """\
-Act as an expert {platform} video editor and animation production supervisor.
-Review the complete story production materials below and create a final editing plan.
-You see the texts, not the finished pictures: judge the prompts, and list what a person must
-check in the pictures themselves.
-How the video is made: {production_facts}.
-Check:
-- Faithfulness to the source: {source}.
-- Iconography: {deity_rules}
-- Respect and modesty: {respect_rules} {modesty}
-- Facial expressions: they follow the emotional arc, change from scene to scene and stay
-  in this style: {expression_style}
-- Narration and scene synchronization, and correct scene sequence.
-- Character consistency and dialogue placement.
-- Scene duration (about {scene_seconds} seconds) and total {duration_min}-minute runtime.
-- Music and sound-effect placement, and smooth transitions.
-- Pacing and emotional engagement.
-- Ending and moral: {moral}
-Identify inconsistencies and provide specific corrections, with the scene numbers to redo.
-Finally, create an editing timeline with timestamps, scene numbers, audio tracks and transition instructions.
-Production materials:
----
-Story outline:
-{step1}
-Narration script:
-{step2}
-Scene breakdown:
-{step3}
-Character references:
-{step4}
-Image prompts:
-{step5}
-Audio plan:
-{step6}
----"""
-
-
 # #############################################################################
 #   PART 7   PICTURES
 # #############################################################################
@@ -1191,7 +840,7 @@ PLACE_SHEET_PROMPT = """\
 SCENE_IMAGE_VARIABLES = {
     # -- numbers and wording of this prompt only: change them here
     "keep": "facial features, skin tone, hair, ornaments and clothing",
-    "expression": "subtle, natural and lifelike",
+    "expression": "subtle, calm and dignified",
     # -- filled in by pipeline.py: leave as they are
     "who": AUTOMATIC,                      # "the first image shows Shiva; ..."
     "scene": AUTOMATIC,                    # the scene's own prompt from step 5
@@ -1202,7 +851,8 @@ SEVERAL_PEOPLE = ("Each person wears only the clothing, crown and ornaments of t
 SCENE_IMAGE_PROMPT = """\
 Reference sheets: {who}. Keep each person's {keep}, and the look of each object and place, exactly as shown. Change the \
 face to the expression described below, {expression}, and pose them for this scene. Show \
-each one once, in one scene, without the sheet layout.
+each one once, in one scene, without the sheet layout. A sheet shows an object enlarged: in the scene it has its true
+small size beside people, walls and floor, in the same perspective as the room.
 {scene}"""
 
 
@@ -1213,7 +863,7 @@ each one once, in one scene, without the sheet layout.
 # =============================================================================
 SCENE_WITHOUT_SHEETS_VARIABLES = {
     # -- numbers and wording of this prompt only: change them here
-    "expression": "subtle, natural and lifelike",
+    "expression": "subtle, calm and dignified",
     # -- filled in by pipeline.py: leave as they are
     "characters": AUTOMATIC,               # short descriptions from step 4
     "scene": AUTOMATIC,
@@ -1243,7 +893,7 @@ SCENERY_ONLY_PROMPT = "Wide establishing shot of the location, no people."
 #   Switches: CHECK_PICTURES and PICTURE_RETRIES in pipeline.py
 # =============================================================================
 CHECKER_PROMPT = """\
-You check work for a professional video about sacred stories. You are precise and fair: you report
+You check work for a professional audiobook video on Indian Tantra and philosophy. You are precise and fair: you report
 what a viewer would notice, not what a perfectionist could wish for. You describe only what you
 really see. You answer with JSON and nothing else."""
 
@@ -1273,11 +923,13 @@ Check it:
 4. Modesty: {modesty}
 5. Expression: a smile or grin that the description does not give a reason for; a face that shows
    the opposite of what is described.
-6. Look: cartoon, 3D-game or doll-like faces; modern things; written words, watermarks, frames or
+6. Look: photographic, anime, Western cartoon or 3D-render style instead of a hand-painted traditional
+   Indian illustration (always serious); Western occult symbols; modern things; written words, watermarks, frames or
    several pictures in one.
 7. Content: the main person, the main action or an important object is missing.
-8. Reading: the eye does not find the main person or action at once, a face is cut off by the edge, or
-   nobody could guess without words what happens. At most minor.
+8. Size and depth: an object far too large or small beside the room, the people or other objects, for
+   example a clay oil lamp or a bead string that fills much of the picture; floors, walls and shelves
+   whose perspective does not agree; things that float or lie flat without depth (serious).
 - Someone wears clothing, a crown, necklaces or other ornaments that belong to another person's sheet:
   always serious.
 Severity:
@@ -1348,8 +1000,8 @@ CLIP_CHECK_VARIABLES = {
 }
 CLIP_CHECK_PROMPT = """\
 The first image is the approved picture of a scene. The second image shows {frame_count} moments of the
-moving clip made from it, in order from left to right and top to bottom. The third image shows four
-moments right after each other, where the clip moves most. The clip was asked for like this:
+moving clip made from it, in order from left to right and top to bottom. The clip was asked for like
+this:
 ---
 {wanted}
 ---
@@ -1360,7 +1012,6 @@ Compare the moments with the approved picture:
 4. People or things appear from nowhere, or written words appear.
 5. Someone clearly talks or grins although the description does not say so.
 6. The picture jumps to another scene.
-7. In the third image a face, hand or object flickers, doubles or bends in a way no body can move.
 Severity:
 - serious: most viewers would notice it at normal speed.
 - minor: anything else. A natural change of pose (a hand that closes or opens, a turned head), a slow
@@ -1371,11 +1022,7 @@ Answer only with JSON, with an empty list if the clip is good:
 {{"problems": [{{"severity": "serious", "problem": "what is wrong", "fix": "how it must look"}}]}}"""
 
 
-# =============================================================================
-# FILM CHECK - once, after the video is put together
-#   makes: 00_review.md and video/contact_sheet.jpg
-#   Switch: CHECK_PICTURES in pipeline.py
-# =============================================================================
+# --- Once, on the finished video
 FILM_CHECK_VARIABLES = {
     # -- filled in by pipeline.py: leave as they are
     "people": AUTOMATIC,                   # whose character sheets follow the frames
@@ -1436,7 +1083,7 @@ STEP_13_VARIABLES = {
     "tag_chars": 450,                      # YouTube allows 500 for all tags together
     # -- filled in by pipeline.py: leave as they are
     "scene_times": AUTOMATIC,              # start time and words of every scene
-    "step1": TEXT_OF_STEP_1,
+    "theme": f"{TOPIC}: {STORY_CONTEXT}",
     "step2": TEXT_OF_STEP_2,
     "step4": TEXT_OF_STEP_4,
 }
@@ -1449,28 +1096,28 @@ Titles, thumbnail text, description and comment are in {language}. Viewers also 
 English letters, so the best known names appear that way too in the description and tags.
 Work in this order: first the search phrases, then everything else around them.
 Search phrases ({phrase_count}, the most useful first):
-- What {audience} would really type or say to find this story: the story's common name, the main
-  character with the event, a "why" or "how" question, a festival, temple, river or place that the
-  story explains, and the common spelling in English letters. Two to six words each.
-- The first one is the main phrase: the best known name of exactly this story.
-- Only phrases that this video truly answers. No other stories, no names that do not appear.
+- What {audience} would really type or say to find this teaching: the chapter's central concept, the
+  text or author, the tradition, a "what" or "why" question, and the common spelling of Sanskrit terms
+  in English letters. Two to six words each.
+- The first one is the main phrase: the best known name of exactly this teaching.
+- Only phrases that this video truly answers. No names or concepts that do not appear.
 Titles ({title_count} different ones, the strongest first):
 - At most {title_chars} characters, the best known name near the front.
 - One of them is made for search: it contains the main phrase, or nearly all of its words, and
   still opens a question. The others are made for viewers who only scroll past.
-- Intriguing: it opens exactly one question, conflict or contradiction and does not give the answer.
-- Specific: it names the person and the concrete act, object or price. If the title would also
-  fit another story, it is too general.
+- Inviting: it opens one real question of the chapter, without drama or exaggeration.
+- Specific: it names the concept, and the text or tradition. If the title would also fit another
+  chapter, it is too general.
 - Accurate: everything it says happens in the video, and the video fully answers it.
 - Each title uses another angle. No filler such as "know the full story".
-- No capital-letter shouting, no emojis, no "shocking", no claims that the story is proven history.
+- No capital-letter shouting, no emojis, no "shocking", no claims of powers, cures or proven results.
 Thumbnail:
 - One dominant character: the person the first title is about, face and shoulders filling about
   half of the picture. Anyone else is at most a distant shape.
-- One strong emotion, the one of the story's decisive moment. It is clearer than in the film,
+- One clear, calm expression that fits the chapter's central insight. It is clearer than in the film,
   because it must read at the size of a stamp, but natural and dignified: name the gaze,
   eyebrows and mouth. No open-mouthed shock face.
-- One dramatic element from the same moment, and a simple background with strong contrast. Leave one side empty for the text, and nothing
+- One symbol of the central idea (lamp flame, yantra, lotus), and a simple background with strong contrast. Leave one side empty for the text, and nothing
   important at the bottom right, where the video length is shown.
 - Text of {thumbnail_words} words, and a second choice. It fits what the picture shows and adds to the
   first title instead of repeating it: title, text and picture tell one idea together.
@@ -1495,7 +1142,7 @@ Translation: the first title and a description of 60 to 100 words in {second_lan
 people who search in that language, not word for word.
 Respect: {respect_rules} Also avoid: {avoid}
 Forms of respect: {honorifics}
-Call it a story, a legend or a film, never an animation or a cartoon: the pictures look like live action.
+Call it an audiobook or an illustrated reading; the pictures are paintings, so never call it live action.
 FORMAT:
 ## Search phrases
 1. main phrase
@@ -1536,9 +1183,9 @@ Scene start times:
 ---
 {scene_times}
 ---
-Story outline:
+Theme:
 ---
-{step1}
+{theme}
 ---
 Narration:
 ---
@@ -1557,7 +1204,7 @@ UPLOAD_CHECKLIST = """\
 - Upload `video/youtube_video.srt` as subtitles and set the video language.
 - Translated title and description: YouTube Studio, Languages, add the language and paste them.
 - Thumbnail: `images/thumbnail.jpg`; `images/thumbnail_2.jpg` has the second text, for "Test & compare".
-- Answer the question about altered or synthetic content: realistic AI scenes must be declared.
+- Answer the question about altered or synthetic content: say that the pictures are AI-made illustrations.
 - Set an end screen on the last 5 seconds: nobody speaks there, so it covers nothing.
 - Add the video to a playlist and pin the comment above.
 - After a few days look at "Traffic source: YouTube search" in Studio: real search words that bring
@@ -1584,131 +1231,7 @@ sheet layout.
 The {side} side of the picture is calm, dark and empty; the face is on the other side."""
 
 
-
-# =============================================================================
-# STEP 15 - THE SHORT
-#   makes: 15_short.md: a vertical video of SHORT_SECONDS, told anew from the finished script,
-#   with its own title, description and tags. Step 16 draws, records and renders it.
-# =============================================================================
-STEP_15_VARIABLES = {
-    # -- from your story (Part 1)
-    "title": TITLE,
-    "source": SOURCE,
-    "era_and_place": ERA_AND_PLACE,
-    "language": LANGUAGE,
-    "audience": AUDIENCE,
-    "avoid": AVOID,
-    "seconds": SHORT_SECONDS,
-    # -- shared style and storytelling (Parts 2 and 3)
-    "narrator_style": NARRATOR_STYLE,
-    "honorifics": HONORIFICS,
-    "respect_rules": RESPECT_RULES,
-    "expression_style": EXPRESSION_STYLE,
-    "deity_rules": DEITY_RULES,
-    "costume_and_setting": COSTUME_AND_SETTING,
-    "modesty": MODESTY,
-    # -- numbers and wording of this prompt only: change them here
-    "word_limit": SHORT_WORDS,
-    "min_words": int(SHORT_WORDS * 0.85),
-    "scene_count": SHORT_SCENES,
-    "first_words": HOOK_SCENE_WORDS,       # the first sentence, about three seconds
-    "title_chars": 50,
-    "hashtag_count": 3,
-    "tag_chars": 300,
-    "max_prompt_chars": 1000,
-    # -- filled in by pipeline.py: leave as they are
-    "step2": TEXT_OF_STEP_2,
-    "step4": TEXT_OF_STEP_4,
-}
-STEP_15_PROMPT = """\
-Act as a YouTube Shorts storyteller for {audience}.
-Make one vertical Short of {seconds} seconds from the approved narration of "{title}".
-It is not a trailer and not a summary: it tells ONE moment of the story, the one with the most danger,
-wonder or feeling, so that it is complete for someone who knows nothing about it.
-The words ({min_words} to {word_limit} words in all, in {language}):
-- Scene 1 is one sentence of at most {first_words} words. It throws the listener into the danger or
-  the impossible act, with the best known name in it. No greeting, no "did you know", no background.
-- Scene 2 makes clear what is at stake. From then on every scene brings a new fact, turn or picture,
-  joined by "but" or "therefore". Leave out everyone and everything this moment does not need.
-- The turn comes in the last third, in the simplest words.
-- The question of this moment is answered. The last sentence then opens the larger question that
-  the full video answers, and it leads naturally back into the first sentence, because Shorts
-  start again by themselves. Never say "watch the full video", "part 2" or "subscribe".
-- Short spoken sentences for {narrator_style}. One voice reads everything: name the speaker
-  before a quoted line.
-- Only events, claims and quoted lines of the approved narration. Do not make them stronger.
-- {honorifics}
-The pictures ({scene_count} scenes, one picture each, a new one about every {seconds}/{scene_count} seconds):
-- Vertical 9:16, seen on a phone: one person, or two close together, large in the picture. The face is
-  in the upper half; the lower third shows only cloth, ground, water or sky, because the
-  subtitles are there.
-- Scene 1 is the strongest picture of all: a close face or one clear impossible sight, understood
-  within a second. Neighbouring pictures differ clearly in size, angle or colour of light.
-- Describe the visible people briefly from the character references and keep them identical.
-- Expression: {expression_style}
-- Iconography: {deity_rules}
-- Costume and setting: {costume_and_setting} {era_and_place}. Source: {source}.
-- Modesty: {modesty}
-- In English. One still image, one place, one action; no written words. The software adds the
-  art style. Say what is seen, not what is absent.
-The texts for YouTube, in {language}:
-- Two titles of at most {title_chars} characters: the best known name and the danger or question of this one
-  moment, true to the Short, and different from "{title}".
-- Description: one or two natural sentences with the name of the story as people search for it, also in
-  English letters, then {hashtag_count} hashtags. No links.
-- Tags: comma separated, at most {tag_chars} characters: story, names, common spellings in both scripts.
-- Pinned comment: one sentence that leads to the full story on the channel, and an easy question.
-Respect: {respect_rules} Also avoid: {avoid}
-FORMAT:
-## Titles
-1. first title
-2. second title
-## Description
-```
-text and hashtags
-```
-## Tags
-```
-tag, tag, tag
-```
-## Pinned comment
-```
-the comment
-```
-## Scenes
-### Scene 1: Short name
-**Narration:** the words spoken during this picture, on one line, in {language}
-**Characters:** exact names from the character references, comma separated, or None
-**Objects:** exact names of the recurring objects and places seen, comma separated, or None
-```
-Framing: vertical, shot size and angle, and how large the face is
-Subject: who is visible and how each one looks (face, hair, clothing, colours)
-Expression: for each visible character: gaze, eyelids, eyebrows, mouth; or None
-Action: the single primary action with hands and posture
-Setting: location, time of day, background
-Lighting: direction, colour and mood of the light
-Motion: one small movement of each visible character, what moves around them, one slow camera move
-```
-Each field stays on one line. All fields except Motion together: at most {max_prompt_chars} characters.
-Approved narration:
----
-{step2}
----
-Character references:
----
-{step4}
----"""
-
 # Added below the text of step 15, word for word.
-SHORT_CHECKLIST = """\
-## When uploading the Short
-- File: `short/video/youtube_short.mp4`. It is vertical and shorter than 3 minutes, so YouTube treats it
-  as a Short by itself.
-- Publish the full video first. Then in YouTube Studio: Content, this Short, Related video, choose the
-  full video. This is the link that viewers can tap (it needs the "advanced features" of the channel).
-- Answer the question about altered or synthetic content the same way as for the full video.
-- Pin the comment above. In Studio, compare "Viewed vs. swiped away": if many swipe, the first
-  sentence or the first picture is too slow."""
 
 
 # #############################################################################
@@ -1745,7 +1268,7 @@ TUNE_VARIABLES = {
 TUNE_PROMPT = """\
 CORRECTION: Below is your previous version. It is good except for this: {reasons}. \
 Correct that and keep everything else as it is, in the same FORMAT: above all the opening, \
-the climax, who says what, and the ending with its moral. Give the COMPLETE \
+every fact and name, the order of ideas, and the ending. Give the COMPLETE \
 corrected deliverable, without comments.
 Previous version:
 ---

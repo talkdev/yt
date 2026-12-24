@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-pipeline.py - makes a narrated story video from start to finish.
+pipeline.py - makes a narrated video audiobook from your final script
 
-  1. Write the story settings at the top of prompts.py (the title names the folder)
-  2. Choose the steps below (all are on by default)
+  1. Put the chapter's final text in scripts/<name>.txt (blank line = new paragraph,
+     "# Heading" = new section). Everything in it is spoken.
+  2. Set TITLE, TOPIC, SOURCE and SCRIPT_FILE at the top of prompts.py
   3. python pipeline.py
 
-Files:  pipeline.py  all steps          prompts.py  the story and every prompt
-        .env         all API keys       music/      background music
-                                        sounds/     recorded sound effects, for all stories
+Files:  pipeline.py  all steps          prompts.py  the chapter and every prompt
+        scripts/     your final texts   .env        all API keys
+        music/       background music   sounds/     recorded sound effects
 
-output/<story title>/
+output/<title>/
   00_review.md                            ready to publish or not, and what the checks found
-  01_story_outline.md ... 13_youtube.md   every text and overview; 13 = ready to paste
-  images/    scene_001.jpg ...  thumbnail.jpg    images/characters/  character sheets
+  02_narration_script.md                  made from your script file: do not edit it
+  03_scene_breakdown.md ... 13_youtube.md every text and overview; 13 = ready to paste
+  images/    scene_001.jpg ...  thumbnail.jpg    images/characters/  reference sheets
   audio/     narration_01.mp3 ...
-  short/     the vertical Short: video/youtube_short.mp4, its own pictures and voice
   video/     youtube_video.mp4 and .srt    video/clips/  one moving clip per scene
   work/      log, replaced versions (work/backup) and temporary files
 
@@ -28,10 +29,10 @@ replaced are named at the end.
 Optional commands (they win over the switches for one run):
   python pipeline.py --check          test the keys, tools and prompts, nothing is made
   python pipeline.py --dry-run        save the filled-in prompts, nothing is paid for
-  python pipeline.py --steps 9,11     only these steps, e.g. 1-5 or 9,11
+  python pipeline.py --steps 9,11     only these steps, e.g. 3-5 or 9,11
   python pipeline.py --overwrite      same as OVERWRITE = True
   python pipeline.py --approve "Scene 6" "Clip 4"   use these although a check objects; also
-                                      Script, script, pictures, voice, or all
+                                      pictures, voice, or all
 
 Setup:  python -m pip install -r requirements.txt   (plus FFmpeg on PATH)
 """
@@ -41,13 +42,10 @@ from __future__ import annotations
 # =============================================================================
 # SWITCHES - which steps run: True = on, False = off
 # =============================================================================
-STEP_1_OUTLINE          = True   # text: story outline
-STEP_2_SCRIPT           = True   # text: narration script
 STEP_3_SCENES           = True   # text: scene breakdown
 STEP_4_CHARACTERS       = True   # text: character descriptions
 STEP_5_IMAGE_PROMPTS    = True   # text: one image prompt per scene
-STEP_6_SOUND_PLAN       = True   # text: sound plan, and the list of sound effects
-STEP_7_EDITING_PLAN     = True   # text: a document only, the video does not use it
+STEP_6_SOUND_PLAN       = False   # text: sound plan, and the list of sound effects
 STEP_8_CHARACTER_SHEETS = True   # images: how each character looks
 STEP_9_SCENE_IMAGES     = True   # images: one per scene
 STEP_10_VOICE           = True   # audio: narration and sound effects
@@ -55,8 +53,6 @@ STEP_11_ANIMATION       = True   # video: turns each scene picture into a moving
 STEP_12_VIDEO           = True   # video: clips + voice + music + subtitles
 STEP_13_YOUTUBE         = True   # text: titles, thumbnail prompt, description, chapters, tags
 STEP_14_THUMBNAIL       = True   # image: finished thumbnail, two versions
-STEP_15_SHORT_TEXT      = True   # text: a vertical Short of the same story, with title and tags
-STEP_16_SHORT_VIDEO     = True   # video: draws, records and renders the Short
 
 OVERWRITE = False                # False = reuse finished work, make only what is missing
                                  # True  = make every step that is on again (paid again)
@@ -72,17 +68,14 @@ PREVIEW_SCENES = 0               # e.g. 3 = draw and animate only the first 3 sc
 # SETTINGS
 # =============================================================================
 IMAGE_QUALITY = "final"         # "final" = 1792x1008, "test" = 1024x576 (cheaper)
-ANIMATE_SCENES = "all"           # "all", or e.g. [1, 5, 9]; the others stay pictures with a
+ANIMATE_SCENES = [1, 2]          # "all", or e.g. [1, 5, 9]; the others stay pictures with a
                                  # slow zoom (free). [] = no moving clips
 CLIP_QUALITY = "768P"            # per second: "480P" $0.025, "768P" $0.04, "1080P" $0.08
 VOICE_ID = "FZkK3TvQ0pjyDmT8fzIW"               # ElevenLabs voice
 MUSIC_FILE = "music/tanpura_bhupali.wav"        # "" = no music
-SHORT_CLIPS = [1]                # scenes of the Short that move: "all", or [] = none. The first
-                                 # picture decides whether people swipe away
 EDITS = {}                       # how a scene begins, e.g. {5: "cut", 8: "black"}: soft, slow, cut or
                                  # black. Otherwise the Transition lines of step 3 decide
-REDO_SHORT_SCENES = []           # e.g. [2] = draw these pictures of the Short again
-SOUND_EFFECTS = True             # record and mix in the effects that step 6 plans
+SOUND_EFFECTS = False             # record and mix in the effects that step 6 plans
 THUMBNAIL_SCENE = 0              # 0 = draw a new picture; e.g. 16 = use that scene's picture (free)
 THUMBNAIL_TEXT = ""              # "" = the words of step 13, or your own 2 to 4 words
 MODEL = "claude-sonnet-5-5"      # AI model that writes the texts
@@ -94,11 +87,10 @@ MODEL_FOR_STEP = {}              # e.g. {2: "another-model"}
 RELEASE_MODE = "final"           # "final" = no video while something is missing, outdated, faulty or
                                  # unchecked, unless you approve it (--approve). "draft" = make it
                                  # anyway, as video/draft_youtube_video.mp4
-WAIT_FOR_APPROVAL = []           # stop until you have looked: any of ["script", "pictures", "voice"]
-MAX_SPEND_USD = 10.0             # a run stops before it costs more; finished work is kept.
+WAIT_FOR_APPROVAL = ["pictures", "voice"]   # stop until you have looked
+MAX_SPEND_USD = 30.0            # a run stops before it costs more; finished work is kept.
                                  # 0 = no limit. ElevenLabs is included at the price below
 ELEVENLABS_USD_PER_1000 = 0.22   # dollars per 1000 ElevenLabs credits: an estimate, set your plan's
-CHECK_FACTS = True               # compare the script with its source before pictures and voice
 CHECK_SCENES = True              # find continuity mistakes in the image prompts before drawing
 CHECK_PICTURES = True            # look at every new picture (hands, faces, tradition, modesty)
 PICTURE_RETRIES = 2              # draw a picture with serious faults again, at most this often
@@ -192,8 +184,6 @@ VOICE_LANGUAGES = {"as", "bn", "doi", "en", "gu", "hi", "kn", "kok", "ks", "ml",
 SUBTITLE_LANGUAGE = P.LANGUAGE_CODE or None
 TTS_LANGUAGE_CODE = SUBTITLE_LANGUAGE if SUBTITLE_LANGUAGE in VOICE_LANGUAGES else None
 TOTAL_SECONDS = round(P.DURATION_MIN * 60)
-WORD_BUDGET = int(P.STEP_2_VARIABLES.get("word_budget",
-                                         P.DURATION_MIN * P.WORDS_PER_MINUTE))
 IMAGE_ENDING = P.IMAGE_ENDING.strip()
 
 # --- Text AI (Arena API) -----------------------------------------------------
@@ -290,12 +280,12 @@ SCENES_PER_BREAKDOWN_CALL = 30  # step 3 divides long narrations into parts of a
 MAX_STEP_CALLS = 4           # total API calls per step (calls + escalations + repairs)
 
 # --- Video ---------------------------------------------------------------------
-ZOOM_AMOUNT = 0.12        # slow continuous zoom (12% over the clip)
+ZOOM_AMOUNT = 0.16        # slow continuous zoom (12% over the clip)
 FPS = 30                  # frame rate
 SUBTITLE_FONT_SIZE = 72   # at 1080p; most people watch on a phone
 SUBTITLE_MARGINS = (90, 64)  # free space at the sides and below the subtitles
-SUBTITLE_MAX_LETTERS = 38  # one row on the screen, also for the long words of Tamil or Malayalam
-SUBTITLE_MAX_WORDS = 6    # max words per subtitle cue
+SUBTITLE_MAX_LETTERS = 42  # one row on the screen, also for the long words of Tamil or Malayalam
+SUBTITLE_MAX_WORDS = 9    # max words per subtitle cue
 WHISPER_MODEL = "small"   # tiny | base | small | medium | large-v3
 VIDEO_CRF = 18            # final quality (lower = better, bigger file)
 WIDTH, HEIGHT = 1920, 1080
@@ -311,17 +301,20 @@ RENDER_WORKERS = int(os.environ.get(   # segments rendered at the same time
 AUDIO_BITRATE = "192k"
 SUBTITLE_FONT = "auto"    # "auto" = pick a font that covers the script
 SUBTITLE_BACKGROUND = False   # True = translucent dark box behind text
-SUBTITLE_MAX_DURATION = 3.5   # seconds per cue
-SUBTITLE_MIN_DURATION = 0.5
+SUBTITLE_MAX_DURATION = 6.0   # seconds per cue
+SUBTITLE_MIN_DURATION = 1.2
+SUBTITLE_HOLD_SECONDS = 1.2   # a line stays on screen across a silence shorter than this
+SUBTITLE_SHORT_SECONDS = 1.8  # a shorter line is joined to its neighbour
+SUBTITLE_LETTERS_PER_SECOND = 17   # faster than this is hard to read
 SUBTITLE_PAUSE_BREAK = 0.4    # word gap that forces a new cue
 SUBTITLE_MAX_CHARS = 16       # per cue, scripts written without spaces (CJK/Thai)
 LOUDNESS_LUFS = -14.0         # YouTube playback target; None = leave audio as is
-CROSSFADE_SECONDS = 0.4       # soft change between images; 0 = hard cuts
+CROSSFADE_SECONDS = 0.8       # soft change between images; 0 = hard cuts
 END_FADE_SECONDS = 1.0        # fade to black at the very end
-MUSIC_CLIMAX_DB = 5.0           # the music grows by this much towards the climax
-MUSIC_PAUSE_DB = -14.0          # and nearly stops in a dramatic pause
+MUSIC_CLIMAX_DB = 0.0           # the music grows by this much towards the climax
+MUSIC_PAUSE_DB = 0.0          # and nearly stops in a dramatic pause
 MUSIC_LUFS = -27.0            # background music level before it ducks under speech
-MAX_ZOOM_PER_SECOND = 0.02    # keeps very short scenes from lurching
+MAX_ZOOM_PER_SECOND = 0.012    # keeps very short scenes from lurching
 WORDS_FILE = "words.json"     # optional word timings inside the input folder
 OUTPUT_NAME = "youtube_video.mp4"
 IMAGE_EXTS = (".jpg", ".jpeg", ".png")
@@ -355,21 +348,13 @@ PIPELINE: List[Step] = [
     # NOTE: max_tokens is an INITIAL cap. Models with hidden reasoning burn part
     # of it before emitting content, so the engine auto-escalates on truncation
     # (see TOKEN_CAP_CEILING). Budgets below are sized for an 8-minute story.
-    Step(1, "01_story_outline", "Step 1 - Story Outline",
-         P.STEP_1_PROMPT, temperature=0.85, max_tokens=8000, requires=(),
-         min_chars=500, checks=((r"hook", "opening hook section missing"),)),
-    Step(2, "02_narration_script", "Step 2 - Full Narration Script",
-         P.STEP_2_PROMPT, temperature=0.90, max_tokens=16000, requires=(1,),
-         min_chars=300,
-         structure=lambda c, o: check_narration(c),
-         tune=lambda c, o: tune_narration(c), tunes=2),
     Step(3, "03_scene_breakdown", "Step 3 - Scene Breakdown",
          P.STEP_3_PROMPT, temperature=0.60, max_tokens=32000, requires=(2,),
          min_chars=300,
          structure=lambda c, o: check_scene_breakdown(c, o.get(2, "")),
          tune=lambda c, o: tune_breakdown(c, opening=0 not in o), tunes=1),
     Step(4, "04_character_reference", "Step 4 - Character Reference",
-         P.STEP_4_PROMPT, temperature=0.80, max_tokens=32000, requires=(1, 2, 3),
+         P.STEP_4_PROMPT, temperature=0.80, max_tokens=32000, requires=(2, 3),
          min_chars=300,
          structure=lambda c, o: check_references(c),
          tune=lambda c, o: tune_references(c), tunes=1),
@@ -384,21 +369,11 @@ PIPELINE: List[Step] = [
              (r"music", "background music plan missing"),
              (r"sound effect|sfx", "sound effects missing")),
          tune=lambda c, o: tune_sound_plan(c), tunes=1),
-    Step(7, "07_final_editing_qc", "Step 7 - Final Editing and Quality Check",
-         P.STEP_7_PROMPT, temperature=0.50, max_tokens=48000, requires=(1, 2, 3, 4, 5, 6),
-         min_chars=600, checks=(
-             (r"timeline", "editing timeline missing"),
-             (r"correct|fix|correction", "correction list missing"))),
     Step(13, "13_youtube", "Step 13 - YouTube Titles, Thumbnail, Description, Tags",
-         P.STEP_13_PROMPT, temperature=0.80, max_tokens=8000, requires=(1, 2, 4),
+         P.STEP_13_PROMPT, temperature=0.80, max_tokens=8000, requires=(2, 4),
          min_chars=300,
          structure=lambda c, o: check_youtube(c),
          tune=lambda c, o: tune_youtube(c), tunes=1),
-    Step(15, "15_short", "Step 15 - The Short",
-         P.STEP_15_PROMPT, temperature=0.85, max_tokens=16000, requires=(2, 4),
-         min_chars=300,
-         structure=lambda c, o: check_short(c),
-         tune=lambda c, o: tune_short(c, o.get(4, "")), tunes=2),
 ]
 STEPS_BY_NUMBER: Dict[int, Step] = {s.number: s for s in PIPELINE}
 CHECK_STEP = Step(0, "check", "Quality check", "", temperature=0.2, max_tokens=6000)
@@ -456,11 +431,9 @@ def setup_logging(out_dir: Path, verbose: bool = False) -> None:
 COLOURS = {"dim": "2", "bold": "1", "green": "32", "yellow": "33", "red": "31", "cyan": "36",
            "title": "1;36"}
 SCREEN = {"colour": False, "width": 96, "bar": False}
-STEP_TITLES = {1: "Story outline", 2: "Narration script", 3: "Scenes", 4: "Characters",
-               5: "Image prompts", 6: "Sound plan", 7: "Editing notes", 8: "Character sheets",
-               9: "Scene pictures", 10: "Voice and effects", 11: "Animation", 12: "Video",
-               13: "YouTube texts", 14: "Thumbnail",
-               15: "Short: texts", 16: "Short: video"}
+STEP_TITLES = {3: "Scenes", 4: "Characters", 5: "Image prompts", 6: "Sound plan",
+               8: "Character sheets", 9: "Scene pictures", 10: "Voice and effects",
+               11: "Animation", 12: "Video", 13: "YouTube texts", 14: "Thumbnail"}
 REPORT: Dict[int, dict] = {}               # what every step of this run did
 RUN_STEPS: List[int] = []
 
@@ -679,6 +652,12 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()[:16]
 
 
+def file_sha256(path: Path) -> str:
+    """SHA-256 of a file without holding it in memory (videos are large)."""
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
 def parse_findings(text: str) -> Optional[dict]:
     """The checker's JSON, None when it is not usable."""
     a, b = text.find("{"), text.rfind("}")
@@ -834,67 +813,6 @@ def needs_check(out_dir: Path, key: str, path: Path, cache: "ArtifactCache", mar
             and cache.data.get(path.name) == mark and not Checks(out_dir).get(key))
 
 
-def check_facts(out_dir: Path, outputs: Dict[int, str], prompt: str, model: str,
-                written_now: bool) -> Optional[str]:
-    """Compare the script with its source. A script written in this run is corrected once;
-    one that you edited is only judged. Returns the corrected script, if any. Serious doubts
-    that remain stop every run until the script is corrected or approved with --approve."""
-    checks, step = Checks(out_dir), STEPS_BY_NUMBER[2]
-    script = outputs[2]
-    entry = checks.get("Script")
-    if entry.get("mark") == digest(script.encode("utf-8")):
-        return None
-
-    def look(text: str) -> Optional[dict]:
-        return ask_checker("FACT_CHECK", {
-            "left_out": label_value(outputs.get(1, ""), "Left out") or "lesser events and details",
-            "script": PAUSE_LINE_RE.sub("", pause_lines(text))})
-    log.info("Checking the script against %s", P.SOURCE)
-    found = look(script)
-    corrected = None
-    too_long = ""
-    room = max(0.15, 15 / (P.DURATION_MIN * 60))      # a clear story is worth up to 15 seconds more
-    for _ in range(2):                     # the second time only if something serious is left
-        faults = serious(found) + unclear(found)
-        if not faults or not written_now:
-            break
-        log.info("Script check: %s -> correcting the script", told(faults))
-        reasons = ("mistakes about the source or the language, or sentences that a first-time listener cannot follow. "
-                   f"The whole script may have at most {WORD_BUDGET} spoken words, so drop a whole side event to "
-                   f"make room for a clear sentence{too_long}. " + "; ".join(
-                       f"\"{p['quote'][:120]}\" - {p['problem']} Correct: {p['fix']}" for p in faults))
-        resp = chat_with_retry(AI, model, prompt + "\n\n" + fill("TUNE", P.TUNE_PROMPT, {
-            **P.TUNE_VARIABLES, "reasons": reasons, "previous": script}), step, step.max_tokens * 2)
-        text = clean_deliverable(clean_content(resp.choices[0].message.content or ""))
-        cut = getattr(resp.choices[0], "finish_reason", None) == "length"
-        if validate(step, text, cut, outputs)[0] or (
-                tune_narration(text)[0] > max(room, tune_narration(script)[0])):
-            size = count_words(" ".join(s["text"] for s in parse_narration_sections(text)))
-            log.info("That correction has %d words and is too long or unusable, so it is not taken", size)
-            too_long = f" (your last try had {size}, which is not accepted)" if size > WORD_BUDGET else ""
-            continue
-        again = look(text)
-        if again is None:
-            break
-        if (len(serious(again)), len(unclear(again))) <= (len(serious(found)), len(unclear(found))):
-            script, corrected, found = text, text, again
-    if found is None:
-        log.warning("The script was not checked against its source: read it carefully")
-        return None
-    write_claims(out_dir, found.pop("claims", []))
-    checks.put("Script", {**found, "checked": True, "mark": digest(script.encode("utf-8")),
-                          "file": step_path(out_dir, step).name})
-    if serious(found):
-        log.warning("Fact check: %s", told(serious(found)))
-    else:
-        others = len(found["problems"])
-        if unclear(found):
-            log.warning("The script is used, but read it once more: %s", told(unclear(found)))
-        show("ok", "Fact check: no serious mistake found%s",
-             f", {others} smaller point(s) in 00_review.md" if others else "")
-    return corrected
-
-
 def scene_blocks(text: str) -> Dict[int, str]:
     """Scene number -> its whole block in a step 3 or step 5 text."""
     heads = list(SCENE_HEADING_RE.finditer(text))
@@ -975,27 +893,6 @@ def check_scenes(out_dir: Path, outputs: Dict[int, str], values: Dict[str, objec
     return corrected
 
 
-def write_claims(out_dir: Path, claims: List[dict]) -> None:
-    """02_sources.md: every claim of the script and where the source tells it, to look up."""
-    if not claims:
-        return
-    lines = ["# What the script claims, and where to look it up", "", f"> Written: {now_iso()}  ",
-             f"> Source: {P.SOURCE}  ",
-             "> The AI names these places from memory. It has not opened the source, so look up what matters.",
-             "", "| Claim | Place in the source | How sure |", "|---|---|---|"]
-    lines += ["| " + " | ".join(c[k].replace("|", "/") for k in ("claim", "where", "sure")) + " |" for c in claims]
-    write_atomic(out_dir / "02_sources.md", "\n".join(lines) + "\n")
-
-
-def stop_for_facts(out_dir: Path) -> None:
-    text = read_step_file(step_path(out_dir, STEPS_BY_NUMBER[2])) or ""
-    mark, entry = digest(text.encode("utf-8")), Checks(out_dir).get("Script")
-    if CHECK_FACTS and entry.get("mark") == mark and serious(entry) and not approved(out_dir, "Script", mark):
-        raise StepFailed("the fact check still objects to the script, so nothing more is bought yet. Read "
-                         "00_review.md and correct 02_narration_script.md by hand. If the script is right: "
-                         'python pipeline.py --approve "Script"')
-
-
 # =============================================================================
 # RELEASE - may this be published? PASS, WARN, FAIL or UNVERIFIED for every part
 # =============================================================================
@@ -1013,19 +910,18 @@ def approved(out_dir: Path, key: str, mark: str) -> bool:
 
 
 def stage_mark(out_dir: Path, name: str) -> str:
-    """What "script", "pictures" and "voice" stand for right now; "" = not there yet."""
-    if name == "script":
-        text = read_step_file(step_path(out_dir, STEPS_BY_NUMBER[2]))
-        return digest(text.encode("utf-8")) if text else ""
+    """What "pictures" and "voice" stand for right now; "" = not there yet."""
     files = sorted((out_dir / "images").glob("scene_*.*") if name == "pictures"
                    else (out_dir / "audio").glob("narration_*.mp3"))
     return fingerprint(*(p.name + digest(p.read_bytes()) for p in files)) if files else ""
 
 
-def wait_for(out_dir: Path, name: str) -> None:
-    if name in WAIT_FOR_APPROVAL and not approved(out_dir, name, stage_mark(out_dir, name)):
-        raise StepFailed(f"waiting for you: look at the {name} (WAIT_FOR_APPROVAL). To go on: "
-                         f"python pipeline.py --approve {name}   and run again")
+def wait_for(out_dir: Path, *names: str) -> None:
+    waiting = [n for n in names
+               if n in WAIT_FOR_APPROVAL and not approved(out_dir, n, stage_mark(out_dir, n))]
+    if waiting:
+        raise StepFailed(f"waiting for you: look at the {' and the '.join(waiting)} (WAIT_FOR_APPROVAL). To go on: "
+                         f"python pipeline.py --approve {' '.join(waiting)}   and run again")
 
 
 def release_items(out_dir: Path, records: Optional[List[dict]] = None) -> List[dict]:
@@ -1048,11 +944,6 @@ def release_items(out_dir: Path, records: Optional[List[dict]] = None) -> List[d
             add(key, "UNVERIFIED", "it could not be checked", mark)
         else:
             add(key, "WARN", f"not checked, {switch} is off", mark)
-    script = read_step_file(step_path(out_dir, STEPS_BY_NUMBER[2])) or ""
-    if out_dir.name == "short":
-        add("Text", "WARN", "the text of the Short is not compared with the source: read it")
-    else:
-        judged("Script", digest(script.encode("utf-8")), entries.get("Script", {}), CHECK_FACTS, "CHECK_FACTS")
     cache, old = ArtifactCache(out_dir, "images"), outdated_images(out_dir)
     planned = parse_effects(read_step_file(step_path(out_dir, STEPS_BY_NUMBER[6])) or "") if SOUND_EFFECTS else []
     for sc in parse_scenes(read_step_file(step_path(out_dir, STEPS_BY_NUMBER[3])) or ""):
@@ -1076,7 +967,7 @@ def release_items(out_dir: Path, records: Optional[List[dict]] = None) -> List[d
     for j in jobs:
         key, entry = f"Clip {j['scene']}", entries.get(f"Clip {j['scene']}", {})
         if j["ready"]:
-            judged(key, digest(j["path"].read_bytes()), entry, CHECK_CLIPS, "CHECK_CLIPS")
+            judged(key, file_sha256(j["path"])[:16], entry, CHECK_CLIPS, "CHECK_CLIPS")
         else:
             add(key, "WARN", "no clip: the still picture is shown with a slow movement")
     for e in planned:
@@ -1089,7 +980,7 @@ def release_items(out_dir: Path, records: Optional[List[dict]] = None) -> List[d
                 add(key, "WARN", told(entry["problems"]), entry["mark"])
     video = out_dir / "video" / OUTPUT_NAME
     if records is None and video.exists():
-        mark = digest(video.read_bytes())
+        mark = file_sha256(video)[:16]
         if entries.get("Video file", {}).get("mark") == mark:
             found = entries["Video file"]["problems"]
             add("Video file", "WARN" if found else "PASS", told(found), mark)
@@ -1100,14 +991,7 @@ def release_items(out_dir: Path, records: Optional[List[dict]] = None) -> List[d
 
 
 def all_items(out_dir: Path) -> List[dict]:
-    """The full video and, if there is one, the Short."""
-    items = [{**i, "folder": out_dir, "name": i["key"]} for i in release_items(out_dir)]
-    folder = short_dir(out_dir)
-    if (folder / "work").is_dir():
-        with portrait():
-            items += [{**i, "folder": folder, "name": f"Short, {i['key'][0].lower()}{i['key'][1:]}"}
-                      for i in release_items(folder)]
-    return items
+    return [{**i, "folder": out_dir, "name": i["key"]} for i in release_items(out_dir)]
 
 
 def blockers(items: List[dict]) -> List[dict]:
@@ -1119,11 +1003,10 @@ def may_release(out_dir: Path, records: List[dict]) -> bool:
     stopping = blockers(release_items(out_dir, records)) if RELEASE_MODE != "draft" else []
     if not stopping:
         return True
-    prefix = "Short, " if out_dir.name == "short" else ""
     log.error("No final video yet, %d part(s) are not good enough:", len(stopping))
     for i in stopping[:12]:
         fact(i["key"][:22], shorten(f"{i['state']}: {i['why']}", 220))
-    names = [f'"{prefix}{i["key"].lower() if prefix else i["key"]}"' for i in stopping if i["mark"]]
+    names = [f'"{i["key"]}"' for i in stopping if i["mark"]]
     log.info("Redo them (REDO_SCENES, REDO_CLIPS), or use them as they are: python pipeline.py --approve %s",
              " ".join(names) if names else '"..."')
     log.info('Or set RELEASE_MODE = "draft" for a trial video')
@@ -1134,7 +1017,7 @@ def approve(out_dir: Path, names: Sequence[str]) -> int:
     """--approve: remember that you want exactly these versions."""
     items = all_items(out_dir)
     known = {i["name"]: (i["folder"], i["key"], i["mark"], bool(blockers([i]))) for i in items if i["mark"]}
-    stages = {n: stage_mark(out_dir, n) for n in ("script", "pictures", "voice")}
+    stages = {n: stage_mark(out_dir, n) for n in ("pictures", "voice")}
     chosen: List[Tuple[Path, str, str]] = []
     for name in names:
         if name.casefold() == "all":
@@ -1151,7 +1034,7 @@ def approve(out_dir: Path, names: Sequence[str]) -> int:
         data = approvals(folder)
         data[key] = {"mark": mark, "when": now_iso()}
         write_atomic(work_dir(folder) / "approvals.json", json.dumps(data, indent=1, ensure_ascii=False))
-        show("ok", "approved: %s%s", "Short, " if folder != out_dir else "", key)
+        show("ok", "approved: %s", key)
     if not chosen:
         log.info("Nothing needs an approval")
     write_review(out_dir)
@@ -1173,7 +1056,7 @@ def record_asset(out_dir: Path, path: Path, **about: Any) -> None:
             data = json.loads(file.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             data = {}
-        data[path.relative_to(out_dir).as_posix()] = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        data[path.relative_to(out_dir).as_posix()] = {"sha256": file_sha256(path),
                                                       "made": now_iso(), **about}
         write_atomic(file, json.dumps(data, indent=1, ensure_ascii=False))
 
@@ -1192,7 +1075,7 @@ def refresh_assets(out_dir: Path) -> None:
         if not path.is_file():
             entry["present"] = False
             continue
-        now = hashlib.sha256(path.read_bytes()).hexdigest()
+        now = file_sha256(path)
         found = checked.get(now[:16])
         entry.update(present=True, changed_by_hand=now != entry["sha256"], approved_by_you=now[:16] in accepted,
                      check="not checked" if found is None else "serious faults" if serious(found) else "passed")
@@ -1229,15 +1112,12 @@ def review_items(out_dir: Path) -> List[Tuple[str, dict]]:
     items = []
     for key, entry in Checks(out_dir).all().items():
         path = out_dir / entry.get("file", "")
-        if key in ("Script", "Image prompts"):
+        if key == "Image prompts":
             same = digest((read_step_file(path) or "").encode("utf-8")) == entry.get("mark")
         else:
-            same = entry.get("rejected") or (path.is_file() and digest(path.read_bytes()) == entry.get("mark"))
+            same = entry.get("rejected") or (path.is_file() and file_sha256(path)[:16] == entry.get("mark"))
         if same:
             items.append((key, entry))
-    if (short_dir(out_dir) / "work").is_dir():
-        items += [(f"Short, {k[0].lower()}{k[1:]}", {**e, "file": f"short/{e.get('file', '')}"})
-                  for k, e in review_items(short_dir(out_dir))]
     return items
 
 
@@ -1265,7 +1145,7 @@ def write_review(out_dir: Path) -> None:
             for k, e, p in rows] or ["Nothing."]) + [""]
     lines += ["## How to redo something", "", "- A picture: its number in `REDO_SCENES`, or the name in "
               "`REDO_CHARACTERS`.", "- A clip, or a scene that was not animated because of its picture: its "
-              "number in `REDO_CLIPS`.", "- A picture of the Short: its number in `REDO_SHORT_SCENES`.", "- The script: edit `02_narration_script.md` and run again.",
+              "number in `REDO_CLIPS`.", "- The script: edit your file in `scripts/` and run again.",
               '- To use something as it is: `python pipeline.py --approve "Scene 6"`, with the name from this list.']
     write_atomic(out_dir / "00_review.md", "\n".join(lines) + "\n")
 
@@ -1311,14 +1191,7 @@ def work_dir(out_dir: Path) -> Path:
     return out_dir / "work"
 
 
-def short_dir(out_dir: Path) -> Path:
-    """The Short is a small story folder of its own, inside the story's folder."""
-    return out_dir / "short"
-
-
 def sheets_dir(out_dir: Path) -> Path:
-    if out_dir.name == "short" and out_dir.parent.parent == OUTPUT_DIR:
-        out_dir = out_dir.parent             # the Short shows the same people as the video
     return out_dir / "images" / "characters"
 
 
@@ -1501,10 +1374,12 @@ def wrong_script(text: str) -> str:
 def check_prompts() -> List[str]:
     """Find mistakes in prompts.py before anything is paid for; returns mere warnings."""
     warnings: List[str] = []
+    if not P.SCRIPT_SECTIONS:
+        raise SystemExit(f"FATAL: SCRIPT_FILE is missing or empty: {ROOT / P.SCRIPT_FILE}")
     if not str(P.TOPIC).strip():
         raise SystemExit("FATAL: TOPIC in prompts.py is empty")
     if isinstance(P.DURATION_MIN, str) or not 0.5 <= P.DURATION_MIN <= 60:
-        raise SystemExit("FATAL: DURATION_MIN in prompts.py must be a number from 0.5 to 60")
+        raise SystemExit("FATAL: the script must be 0.5 to 60 minutes long (about 70 to 8400 words): split a longer chapter")
     for name in ("SOURCE", "MAIN_CHARACTERS", "MORAL", "LANGUAGE"):
         if not str(getattr(P, name)).strip():
             raise SystemExit(f'FATAL: {name} in prompts.py is empty (not sure? write "as told in the source")')
@@ -1522,10 +1397,6 @@ def check_prompts() -> List[str]:
         raise SystemExit(f"FATAL: CLIP_QUALITY must be one of {sorted(CLIP_PRICES)}")
     if ANIMATE_SCENES != "all" and not isinstance(ANIMATE_SCENES, (list, tuple)):
         raise SystemExit('FATAL: ANIMATE_SCENES must be "all" or a list such as [1, 5, 9]')
-    if SHORT_CLIPS != "all" and not isinstance(SHORT_CLIPS, (list, tuple)):
-        raise SystemExit('FATAL: SHORT_CLIPS must be "all" or a list such as [1]')
-    if not isinstance(P.SHORT_SECONDS, (int, float)) or not 20 <= P.SHORT_SECONDS <= 60:
-        raise SystemExit("FATAL: SHORT_SECONDS in prompts.py must be a number from 20 to 60")
     fill("DEFAULT_MOTION", P.DEFAULT_MOTION, {"action": ""})
     for step in PIPELINE:
         needed_steps(step)
@@ -1533,9 +1404,10 @@ def check_prompts() -> List[str]:
     if SUBTITLE_LANGUAGE and not TTS_LANGUAGE_CODE:
         warnings.append(f"The voice model does not list the language {SUBTITLE_LANGUAGE!r}; it "
                         "will guess from the text. Listen to the result.")
+    warnings.extend(P.SCRIPT_WARNINGS)
     for name in ("REPAIR", "TUNE", "CHARACTER_SHEET", "OBJECT_SHEET", "PLACE_SHEET", "SCENE_IMAGE",
-                 "SCENE_WITHOUT_SHEETS", "ANIMATION", "FACT_CHECK", "SCENE_CHECK", "SAME_PERSON_SHEET", "PICTURE_CHECK", "CLIP_CHECK", "REDRAW",
-                 "THUMBNAIL_PICTURE"):
+                 "SCENE_WITHOUT_SHEETS", "ANIMATION", "SCENE_CHECK", "SAME_PERSON_SHEET", "PICTURE_CHECK", "CLIP_CHECK", "REDRAW",
+                 "THUMBNAIL_PICTURE", "FILM_CHECK"):
         template = getattr(P, f"{name}_PROMPT")
         fill(name, template, getattr(P, f"{name}_VARIABLES"))
         for key, value in getattr(P, f"{name}_VARIABLES").items():
@@ -1946,7 +1818,7 @@ def generate_video_prompts(client: OpenAI, step: Step, model: str,
         block = "\n\n".join(sc["source"] for sc in batch)
         batch_values = {**values, "step3": block,
                         "scene_range": f"{batch[0]['scene']}-{batch[-1]['scene']}"}
-        mark = fingerprint(render(step.template, batch_values, step), model)
+        mark = fingerprint(P.SYSTEM_PROMPT, render(step.template, batch_values, step), model)
         saved = work_dir(out_dir) / f"step5_{mark}.md"
         if saved.exists() and not overwrite:
             log.info("Scenes %s are already written", batch_values["scene_range"])
@@ -1961,6 +1833,29 @@ def generate_video_prompts(client: OpenAI, step: Step, model: str,
         add_up(total, meta)
     total.setdefault("api_calls", 0)
     return "\n\n".join(texts), total
+
+
+def script_path(out_dir: Path) -> Path:
+    return out_dir / "02_narration_script.md"
+
+
+def prepare_script(out_dir: Path) -> None:
+    """02_narration_script.md, made from your own script (SCRIPT_FILE in prompts.py)."""
+    lines: List[str] = []
+    at = 0.0
+    for number, (title, paragraphs) in enumerate(P.SCRIPT_SECTIONS, 1):
+        end = at + sum(len(p.split()) for p in paragraphs) * 60 / P.WORDS_PER_MINUTE
+        lines.append(f"## {title or f'Part {number}'} ({int(at) // 60:02d}:{int(at) % 60:02d} - "
+                     f"{int(end) // 60:02d}:{int(end) % 60:02d})")
+        for paragraph in paragraphs:
+            lines += [f"**Narrator:** {paragraph}", "**Pause:**"]
+        lines.append("")
+        at = end
+    content = "\n".join(lines).strip() + "\n"
+    path = script_path(out_dir)
+    if not path.exists() or path.read_text(encoding="utf-8") != content:
+        keep_backup(out_dir, path)
+        write_atomic(path, content)
 
 
 def step_path(out_dir: Path, step: Step) -> Path:
@@ -2023,7 +1918,7 @@ def parse_steps(spec: str) -> List[int]:
         raise SystemExit(f"FATAL: --steps {spec!r} selects nothing")
     bad = sorted(n for n in wanted if n not in STEP_NAMES)
     if bad:
-        raise SystemExit(f"FATAL: unknown step(s): {bad} (valid: 1-{len(STEP_NAMES)})")
+        raise SystemExit(f"FATAL: unknown step(s): {bad} (valid: {', '.join(map(str, STEP_NAMES))})")
     return sorted(wanted)
 
 
@@ -2031,31 +1926,9 @@ def missing_inputs(selected: List[int], outputs: Dict[int, str]) -> Dict[int, Li
     """Texts that neither exist nor are written earlier in this run."""
     available = set(outputs) | {n for n in selected if n in STEPS_BY_NUMBER}
     needs = {**{n: needed_steps(s) for n, s in STEPS_BY_NUMBER.items()},
-             8: [4, 5], 9: [4, 5], 10: [2], 11: [2, 3, 5], 12: [2, 3], 14: [4, 13], 16: [4, 15]}
+             8: [4, 5], 9: [4, 5], 10: [2], 11: [2, 3, 5], 12: [2, 3], 14: [4, 13]}
     missing = {n: [r for r in needs[n] if r not in available] for n in selected}
     return {n: need for n, need in missing.items() if need}
-
-
-def write_package(out_dir: Path) -> Optional[Path]:
-    """Combine all 7 step files into one production package (if all exist)."""
-    parts: List[str] = [
-        "# YouTube Story Production Package\n",
-        f"> Compiled: {now_iso()}  \n> Title: {P.TITLE}  \n> Duration: {P.DURATION_MIN} min  \n"
-        f"> Language: {P.LANGUAGE}  \n> Model: {MODEL}\n\n---\n",
-        "## Table of Contents\n",
-    ]
-    bodies: List[str] = []
-    for step in PIPELINE[:7]:
-        path = step_path(out_dir, step)
-        if not path.exists():
-            return None
-        parts.append(f"{step.number}. [{step.title}]({path.name})\n")
-        raw = read_step_file(path) or ""
-        bodies.append(f"\n\n---\n\n# {step.title}\n\n{raw}\n")
-    parts.append("\n---\n")
-    out = out_dir / "00_production_package.md"
-    write_atomic(out, "".join(parts) + "".join(bodies))
-    return out
 
 
 def run_preflight(client: OpenAI) -> None:
@@ -2081,6 +1954,9 @@ def run_dry_run(selected: List[int], out_dir: Path) -> None:
 
 def load_cached_outputs(out_dir: Path) -> Dict[int, str]:
     outputs: Dict[int, str] = {}
+    script = read_step_file(script_path(out_dir))
+    if script:
+        outputs[2] = script
     for step in PIPELINE:
         raw = read_step_file(step_path(out_dir, step))
         if raw:
@@ -2092,13 +1968,10 @@ def music_path() -> Path:
     return ROOT / MUSIC_FILE
 
 
-STEP_NAMES = {1: "STEP_1_OUTLINE", 2: "STEP_2_SCRIPT", 3: "STEP_3_SCENES",
-              4: "STEP_4_CHARACTERS", 5: "STEP_5_IMAGE_PROMPTS", 6: "STEP_6_SOUND_PLAN",
-              7: "STEP_7_EDITING_PLAN", 8: "STEP_8_CHARACTER_SHEETS",
-              9: "STEP_9_SCENE_IMAGES", 10: "STEP_10_VOICE",
-              11: "STEP_11_ANIMATION", 12: "STEP_12_VIDEO",
-              13: "STEP_13_YOUTUBE", 14: "STEP_14_THUMBNAIL",
-              15: "STEP_15_SHORT_TEXT", 16: "STEP_16_SHORT_VIDEO"}
+STEP_NAMES = {3: "STEP_3_SCENES", 4: "STEP_4_CHARACTERS", 5: "STEP_5_IMAGE_PROMPTS",
+              6: "STEP_6_SOUND_PLAN", 8: "STEP_8_CHARACTER_SHEETS", 9: "STEP_9_SCENE_IMAGES",
+              10: "STEP_10_VOICE", 11: "STEP_11_ANIMATION", 12: "STEP_12_VIDEO",
+              13: "STEP_13_YOUTUBE", 14: "STEP_14_THUMBNAIL"}
 
 
 def switched_on() -> List[int]:
@@ -2142,7 +2015,7 @@ def check_requirements(steps: bool, images: bool, audio: bool, video: bool,
         problems.append(f"music file not found: {music_path()}")
     if clips and not FAL_KEY and not any("FAL_KEY" in p for p in problems):
         problems.append("FAL_KEY is not set in the .env file (needed for the animation)")
-    if video or clips:
+    if video or clips or audio:
         try:
             ffmpeg = find_tool("ffmpeg")
             find_tool("ffprobe")
@@ -2177,23 +2050,23 @@ def account_problems(out_dir: Path, fal_models: List[str], voice: Sequence[int])
                           {"Authorization": f"Key {FAL_KEY}"})
         if code in (401, 403):
             problems.append(f"fal.ai refuses FAL_KEY (HTTP {code}): {reply}. Put a working key in "
-                            ".env; until then --steps 1-7, 10 or 15 still work")
+                            ".env; until then --steps 3-6 or 10 still work")
             break
     if voice:
         code, reply = ask("https://api.elevenlabs.io/v1/user/subscription",
                           {"xi-api-key": ELEVENLABS_API_KEY})
         if code == 401 and "invalid_api_key" in reply:
             problems.append("ElevenLabs does not know ELEVENLABS_API_KEY - put a working key in .env")
+        elif code in (401, 403):       # a restricted key may record but not read the account
+            log.warning("ElevenLabs did not show the account (HTTP %d): %s", code, str(reply)[:200])
         with contextlib.suppress(ValueError, TypeError, KeyError):
             plan = json.loads(reply)
             left = plan["character_limit"] - plan["character_count"]
-            text = read_step_file(step_path(out_dir, STEPS_BY_NUMBER[2]))
+            text = read_step_file(script_path(out_dir))
             need = 0
             if 10 in voice:
-                need = (sum(s["chars"] for s in parse_narration_sections(text)) if text
-                        else WORD_BUDGET * 6)
+                need = sum(len(respell(s["text"])[0]) for s in parse_narration_sections(text or ""))
                 need += round(P.EFFECT_COUNT * 3 * EFFECT_CREDITS_PER_SECOND) if SOUND_EFFECTS else 0
-            need += P.SHORT_WORDS * 6 if 16 in voice else 0
             fact("ElevenLabs", f"{left} credits left, this run needs about {need}")
             if left < need:
                 log.warning("The ElevenLabs credits may not be enough for a new recording")
@@ -2205,7 +2078,7 @@ def announce_costs(selected: List[int], out_dir: Path) -> None:
     known = len(parse_scenes(read_step_file(step_path(out_dir, STEPS_BY_NUMBER[3])) or ""))
     scenes = min(known or P.MOST_SCENES, PREVIEW_SCENES or 10 ** 6)
     costs: Dict[str, float] = {}
-    if set(selected) & {1, 2, 3, 4, 5}:
+    if set(selected) & {3, 4, 5}:
         costs["texts"] = 0.25 + 0.15 * P.DURATION_MIN        # measured on 1 and 2.5 minutes
     if 9 in selected and IMAGE_PROVIDER == "fal":
         costs["pictures"] = (scenes + 8) * FAL_SIZES[IMAGE_QUALITY][2]
@@ -2215,20 +2088,10 @@ def announce_costs(selected: List[int], out_dir: Path) -> None:
         seconds = scenes * share * (TOTAL_SECONDS / max(1, known or P.MOST_SCENES) + CROSSFADE_SECONDS + 0.1)
         costs["clips"] = seconds * CLIP_PRICES[CLIP_QUALITY]
         looks += scenes * share if CHECK_CLIPS else 0
-    if 15 in selected:
-        costs["texts"] = costs.get("texts", 0.0) + 0.06
-    if 16 in selected and PREVIEW_SCENES <= 0:
-        n = P.SHORT_SCENES
-        moving = n if SHORT_CLIPS == "all" else min(n, len(SHORT_CLIPS))
-        if IMAGE_PROVIDER == "fal":
-            costs["pictures"] = costs.get("pictures", 0.0) + n * FAL_SIZES[IMAGE_QUALITY][2]
-        if moving:
-            costs["clips"] = costs.get("clips", 0.0) + moving * (P.SHORT_SECONDS / n + 0.5) * CLIP_PRICES[CLIP_QUALITY]
-        looks += (n if CHECK_PICTURES else 0) + (moving if CHECK_CLIPS else 0)
-    looks += 2 * (12 in selected and CHECK_PICTURES) + 2 * (16 in selected and CHECK_PICTURES)
-    if 10 in selected or 16 in selected:
-        letters = (WORD_BUDGET * 6 if 10 in selected else 0) + (P.SHORT_WORDS * 6 if 16 in selected else 0)
-        effects = P.EFFECT_COUNT * 3 * EFFECT_CREDITS_PER_SECOND if SOUND_EFFECTS and 10 in selected else 0
+    looks += 2 * (12 in selected and CHECK_PICTURES)
+    if 10 in selected:
+        letters = sum(len(p) for _, ps in P.SCRIPT_SECTIONS for p in ps)
+        effects = P.EFFECT_COUNT * 3 * EFFECT_CREDITS_PER_SECOND if SOUND_EFFECTS else 0
         costs["voice"] = voice_usd(letters + effects)
     if looks:
         costs["checks"] = looks * CHECK_COST
@@ -2241,7 +2104,7 @@ def announce_costs(selected: List[int], out_dir: Path) -> None:
             if total > MAX_SPEND_USD:
                 log.warning("The forecast is above the limit: the run will probably stop before the end. "
                             "Finished work is kept, so you can run it again")
-    if ({9, 16} & set(selected) and IMAGE_QUALITY == "test") or (11 in selected and CLIP_QUALITY == "480P"):
+    if (9 in selected and IMAGE_QUALITY == "test") or (11 in selected and CLIP_QUALITY == "480P"):
         log.warning("Trial quality is on (IMAGE_QUALITY %s, CLIP_QUALITY %s): fine for testing, soft in a "
                     "published 1080p video", IMAGE_QUALITY, CLIP_QUALITY)
 
@@ -2272,8 +2135,6 @@ def run_text_steps(selected: List[int], client: OpenAI, out_dir: Path,
         duration = time.monotonic() - t0
         if n == 13:
             content += "\n\n" + P.UPLOAD_CHECKLIST.strip()
-        if n == 15:
-            content += "\n\n" + P.SHORT_CHECKLIST.strip()
         outputs[n] = content.strip()
         keep_backup(out_dir, path)
         write_step_file(path, step, content, model, meta=meta,
@@ -2306,18 +2167,6 @@ def run_text_steps(selected: List[int], client: OpenAI, out_dir: Path,
                     log.info("The story, an earlier text or the prompt changed, so it is written again")
                 write(n, step, path, values, mark, model)
             describe(n, outputs[n])
-            if n == 2 and CHECK_FACTS and AI is not None:
-                corrected = check_facts(out_dir, outputs, prompt, model, written_now=not ready)
-                if corrected:
-                    keep_backup(out_dir, path)
-                    outputs[2] = corrected
-                    head = path.read_text(encoding="utf-8").split(HEADER_MARKER)[0]
-                    write_atomic(path, head + HEADER_MARKER + "\n\n" + corrected + "\n")
-                    show("ok", "The corrected script is saved")
-                    describe(2, corrected)
-            if n == 2:
-                stop_for_facts(out_dir)
-                wait_for(out_dir, "script")
             if n == 5 and {2, 3, 4} <= set(outputs):
                 corrected = check_scenes(out_dir, outputs, values, model, written_now=not ready)
                 if corrected:
@@ -2326,7 +2175,6 @@ def run_text_steps(selected: List[int], client: OpenAI, out_dir: Path,
                     head = path.read_text(encoding="utf-8").split(HEADER_MARKER)[0]
                     write_atomic(path, head + HEADER_MARKER + "\n\n" + corrected + "\n")
                     show("ok", "The corrected image prompts are saved")
-    write_package(out_dir)
 
 
 def run_pipeline(selected: List[int], client: Optional[OpenAI], out_dir: Path,
@@ -2344,9 +2192,6 @@ def run_pipeline(selected: List[int], client: Optional[OpenAI], out_dir: Path,
         if why:
             log.error("Step %d: %s", n, why)
         failed.append(n)
-    if 2 not in selected and max(selected) > 2:       # nothing is bought for a doubtful script
-        stop_for_facts(out_dir)
-        wait_for(out_dir, "script")
     if text_steps:
         run_text_steps(text_steps, client, out_dir, overwrite)
     pictures_stopped = False              # refused or impossible: old pictures may be left
@@ -2359,7 +2204,7 @@ def run_pipeline(selected: List[int], client: Optional[OpenAI], out_dir: Path,
                 fail(n, entry, "skipped, the step before it stopped")
                 continue
             done = draw(entry)
-            pictures_stopped = done is None
+            pictures_stopped = done is None or n == 8 and not done    # no scenes without their sheets
             if not done:
                 fail(n, entry)
     if 10 in selected:
@@ -2370,9 +2215,8 @@ def run_pipeline(selected: List[int], client: Optional[OpenAI], out_dir: Path,
                 effects = run_effects(out_dir)
                 if effects:
                     entry["note"] += ", " + effects
-    if {11, 12} & set(selected) and not failed and PREVIEW_SCENES <= 0:
-        wait_for(out_dir, "pictures")
-        wait_for(out_dir, "voice")
+    if {11, 12} & set(selected) and not pictures_stopped and 10 not in failed and PREVIEW_SCENES <= 0:
+        wait_for(out_dir, "pictures", "voice")          # also when single pictures failed
     missing = "narration is" if 10 in failed else "pictures are" if pictures_stopped else ""
     clips_stopped = False
     if 11 in selected:
@@ -2403,7 +2247,7 @@ def run_pipeline(selected: List[int], client: Optional[OpenAI], out_dir: Path,
                 gaps, failed = failed, []
                 for n in gaps:
                     REPORT[n]["status"] = "gaps"
-    for n, needs in ((13, {12}), (14, {12, 13}), (15, {12}), (16, {12, 15})):
+    for n, needs in ((13, {12}), (14, {12, 13})):
         if n not in selected:
             continue
         if PREVIEW_SCENES > 0 or needs & set(failed):
@@ -2419,7 +2263,7 @@ def run_pipeline(selected: List[int], client: Optional[OpenAI], out_dir: Path,
                 run_text_steps([n], client, out_dir, overwrite)
             else:
                 with stage(n) as entry:
-                    if not (run_thumbnail if n == 14 else run_short)(out_dir, overwrite, entry):
+                    if not run_thumbnail(out_dir, overwrite, entry):
                         fail(n, entry)
         except Exception as exc:              # the video itself is not affected
             log.error("Step %d failed: %s", n, exc)
@@ -2597,54 +2441,6 @@ def locate_scenes(passages: List[str], spoken: List[str]) -> List[Optional[int]]
     return result
 
 
-def check_narration(content: str) -> List[str]:
-    sections = parse_narration_sections(content)
-    if not sections:
-        return ["no '## Title (mm:ss - mm:ss)' sections with narration found"]
-    words = count_words(" ".join(s["text"] for s in sections))
-    wrong = wrong_script(" ".join(s["text"] for s in sections))
-    if wrong:
-        return [wrong]
-    if any(is_unspaced(c) for s in sections for c in s["text"][:200]):
-        return []                              # word budgets assume spaced scripts
-    if not 0.6 * WORD_BUDGET <= words <= 1.6 * WORD_BUDGET:
-        return [f"the narration has {words} spoken words, "
-                f"the target is about {WORD_BUDGET}"]
-    return []
-
-
-def tune_narration(content: str) -> Tuple[float, List[str]]:
-    """The script should fit the video: at most 10% over, at most 20% under."""
-    text = " ".join(s["text"] for s in parse_narration_sections(content))
-    words = count_words(text)
-    lost = [line.strip()[:60] for line in content.splitlines()
-            if (m := PAUSE_MARK_RE.match(line.strip()))
-            and count_words(spoken_words(line.strip()[m.end():])) > 2]
-    if lost:
-        return 1.0, [f"**Pause:** must stand alone on its line; the words after it are not spoken "
-                     f"({'; '.join(lost)}): move them to a line of their own"]
-    if text and not any(SPEAKER_RE.match(x.strip()) for x in mark_labels(content).splitlines()):
-        return 1.0, ["the lines have no speaker; begin every spoken line with **Narrator:** or "
-                     "**Character Name:**"]
-    if any(is_unspaced(c) for c in text[:200]) or 0.8 * WORD_BUDGET <= words <= 1.1 * WORD_BUDGET:
-        return 0.0, []
-    low = int(0.9 * WORD_BUDGET)
-    per_section = ""
-    spans = []
-    for s in parse_narration_sections(content):
-        ends = [int(m) * 60 + int(sec) for m, sec in re.findall(r"(\d+):(\d{2})", s["timecode"])]
-        spans.append((s["title"], count_words(s["text"]), ends[1] - ends[0] if len(ends) == 2 else 0))
-    whole = sum(x[2] for x in spans)
-    if spans and all(x[2] > 0 for x in spans):       # models count badly: say where, and how much
-        per_section = ". Section by section: " + "; ".join(
-            f"\"{title}\" has {has} words and may have {max(8, round(WORD_BUDGET * span / whole))}"
-            for title, has, span in spans)
-    change = (f"remove about {words - WORD_BUDGET} words by dropping lesser events and details"
-              if words > WORD_BUDGET else f"add about {WORD_BUDGET - words} words")
-    return abs(words / WORD_BUDGET - 1), [
-        f"it has {words} spoken words but must have {low} to {WORD_BUDGET}; {change}{per_section}"]
-
-
 def tune_scenes(content: str, opening: bool = False) -> Tuple[float, List[str]]:
     """No picture should stay on screen much longer than SCENE_SECONDS."""
     scenes = parse_scenes(content)
@@ -2766,44 +2562,6 @@ def tune_youtube(content: str, title_chars: int = 0) -> Tuple[float, List[str]]:
     return float(len(problems)), problems
 
 
-def check_short(content: str) -> List[str]:
-    problems = check_youtube(content, ("titles", "description", "tags", "pinned comment"))
-    scenes = parse_scenes(content)
-    silent = [s["scene"] for s in scenes if not s["narration"]]
-    if len(scenes) < 3 or silent:
-        problems.append(f"every '### Scene N: Name' needs a **Narration:** line with spoken words (missing: {silent})"
-                        if scenes else "no '### Scene N: Name' headings found")
-    problems += numbering_problem([s["scene"] for s in scenes])
-    wrong = wrong_script(" ".join(s["narration"] for s in scenes))
-    return problems + ([wrong] if wrong else []) + check_video_prompts(content, content)
-
-
-def tune_short(content: str, references: str) -> Tuple[float, List[str]]:
-    """Length, a fast opening, and the same rules for texts and pictures as in the video."""
-    off, problems = tune_youtube(content, int(P.STEP_15_VARIABLES.get("title_chars", 50)))
-    more, others = tune_image_prompts(content, references)
-    off, problems = off + more, problems + others
-    scenes = parse_scenes(content)
-    text = " ".join(s["narration"] for s in scenes)
-    if any(is_unspaced(c) for c in text[:200]):
-        return off, problems
-    words = count_words(text)
-    if not 0.75 * P.SHORT_WORDS <= words <= 1.08 * P.SHORT_WORDS:
-        off += 5 * abs(words / P.SHORT_WORDS - 1)
-        problems = problems + [f"the Short has {words} spoken words but must have {int(0.85 * P.SHORT_WORDS)} to "
-                               f"{P.SHORT_WORDS}; " + ("leave out whole facts" if words > P.SHORT_WORDS
-                                                       else "tell the moment more fully")]
-    if abs(len(scenes) - P.SHORT_SCENES) > 2:
-        off += abs(len(scenes) - P.SHORT_SCENES)
-        problems = problems + [f"it has {len(scenes)} scenes but needs {P.SHORT_SCENES}"]
-    first = count_words(scenes[0]["narration"]) if scenes else 0
-    if first > 1.4 * P.HOOK_SCENE_WORDS:
-        off += 1
-        problems = problems + [f"the first sentence has {first} words; people swipe away before it ends. Use at most "
-                               f"{P.HOOK_SCENE_WORDS} words"]
-    return off, problems
-
-
 def numbering_problem(numbers: List[int]) -> List[str]:
     if numbers != list(range(numbers[0], numbers[0] + len(numbers))):
         return [f"scene numbers must be consecutive, found {numbers[:80]}"]
@@ -2850,7 +2608,7 @@ def check_references(content: str) -> List[str]:
 SMILE_RE = re.compile(r"\b(?:smil\w*|smirk\w*|grin\w*|beaming)\b", re.I)
 CARTOON_RE = re.compile(
     r"\b(?:(?:large|big|huge|wide) (?:[\w-]+ ){0,2}eyes|(?:[\w-]+ )?large eyes|cartoon\w*|pixar|"
-    r"3d|cgi|animated|animation|stylised|stylized)\b", re.I)
+    r"3d|cgi|animated|animation)\b", re.I)
 
 
 def tune_references(content: str) -> Tuple[float, List[str]]:
@@ -2864,7 +2622,7 @@ def tune_references(content: str) -> Tuple[float, List[str]]:
         if words:
             bad[r["name"]] = words
     problems = [
-        "image prompts describe lasting looks of real people only; remove these words: "
+        "image prompts describe lasting looks only; remove these words: "
         + "; ".join(f"{name}: {', '.join(words)}" for name, words in bad.items())] if bad else []
     people = [r for r in extract_character_references(content) if r["kind"] == "character"]
     for r in people:
@@ -3039,6 +2797,8 @@ def build_image_prompt(raw: str, max_chars: int = IMAGE_PROMPT_MAX_CHARS,
     ending = IMAGE_ENDING
     if re.search(r"^expression:", body, re.M | re.I):      # somebody is in the picture
         ending = P.PEOPLE_STYLE.strip() + " " + ending
+    if IMAGE_PROVIDER == "fal" and max_chars == IMAGE_PROMPT_MAX_CHARS:
+        max_chars = 3500                      # the 2048 limit is Cloudflare's
     max_chars -= len(ending) + 2              # the suffix always fits
     if len(prompt) > max_chars:
         cut = prompt[:max_chars]
@@ -3168,18 +2928,20 @@ def _post_fal(prompt: str,
     if reference_images:
         model = FAL_EDIT_MODEL
         body["image_urls"] = [
-            f"data:image/{'png' if data[:4] == bytes([137, 80, 78, 71]) else 'jpeg'};base64,"
-            + base64.b64encode(data).decode("ascii") for _, data in reference_images]
+            "data:image/jpeg;base64," + base64.b64encode(small_jpeg(data, 1024)).decode("ascii")
+            for _, data in reference_images]
+    SPEND.pay("pictures", price)
+    try:
+        job = _submit_once(f"https://queue.fal.run/{model}", body)
+    except SubmitUnknown:
+        raise                                        # stays counted: it may be billed
+    except Exception:
+        SPEND.add("pictures", -price)                # refused: not charged
+        raise
+    FAL_USAGE["requests"] += 1
     delay = 2.0
-    for attempt in range(1, IMAGE_RETRIES + 1):
+    for attempt in range(1, IMAGE_RETRIES + 1):      # paid for: only waiting and fetching repeat
         try:
-            SPEND.pay("pictures", price)
-            try:
-                job = _fal_call(f"https://queue.fal.run/{model}", body, "POST")
-            except Exception:
-                SPEND.add("pictures", -price)            # refused: not charged
-                raise
-            FAL_USAGE["requests"] += 1
             result = _fal_wait(job)
             if any(result.get("has_nsfw_concepts") or []):
                 raise ImageRefRejected("fal.ai's safety checker blanked the image")
@@ -3191,11 +2953,10 @@ def _post_fal(prompt: str,
             with urllib.request.urlopen(urllib.request.Request(url),
                                         timeout=IMAGE_TIMEOUT) as resp:
                 return check_image_bytes(resp.read())
-        except OSError as exc:               # network trouble, HTTP 408/429/5xx
+        except OSError as exc:                       # network trouble, HTTP 408/429/5xx
             if attempt == IMAGE_RETRIES:
-                raise RuntimeError(f"image request failed after {attempt} attempts: "
-                                   f"{exc}") from exc
-            log.debug("Image request attempt %d/%d failed (%s) -> retrying in %.0fs",
+                raise RuntimeError(f"image not fetched after {attempt} attempts: {exc}") from exc
+            log.debug("Image fetch attempt %d/%d failed (%s) -> retrying in %.0fs",
                       attempt, IMAGE_RETRIES, str(exc)[:160], delay)
             time.sleep(delay)
             delay *= 2
@@ -3325,8 +3086,8 @@ def render_image(prompt: str,
             if IMAGE_PROVIDER == "fal":
                 return _post_fal(text, images, quality), how
             return _post_cloudflare(model, text, images), how
-        except ImageGenConfigError:
-            raise
+        except (ImageGenConfigError, SubmitUnknown):
+            raise                            # another attempt could be billed twice
         except RuntimeError as exc:          # includes moderation rejections
             last = exc
             log.warning("Render attempt '%s' failed: %s", how, str(exc)[:180])
@@ -3995,18 +3756,21 @@ def voice_usd(credits: float) -> float:
 def respell(text: str) -> Tuple[str, List[Tuple[int, int, int, int]]]:
     """The text as the voice should read it (PRONUNCIATION in prompts.py), and the changed
     places as (start, end) in the script and (start, end) in the spoken text."""
-    words = getattr(P, "PRONUNCIATION", {})
+    words = {unicodedata.normalize("NFC", k).casefold(): v
+             for k, v in getattr(P, "PRONUNCIATION", {}).items()}
     said, places, last = "", [], 0
 
     def inside(ch: str) -> bool:                    # letters and vowel signs of any script
         return unicodedata.category(ch)[0] in "LM"
     if words:
-        for m in re.finditer("|".join(map(re.escape, sorted(words, key=len, reverse=True))), text):
-            if m.start() and inside(text[m.start() - 1]) or m.end() < len(text) and inside(text[m.end()]):
+        for m in re.finditer("|".join(map(re.escape, sorted(words, key=len, reverse=True))), text, re.I):
+            after = text[m.end():m.end() + 2]       # a plural "s" may follow
+            tail = after[1:] if after[:1] == "s" else after[:1]
+            if m.start() and inside(text[m.start() - 1]) or tail and inside(tail[0]):
                 continue                            # only a part of a longer word
             said += text[last:m.start()]
-            places.append((m.start(), m.end(), len(said), len(said) + len(words[m.group()])))
-            said, last = said + words[m.group()], m.end()
+            places.append((m.start(), m.end(), len(said), len(said) + len(words[m.group().casefold()])))
+            said, last = said + words[m.group().casefold()], m.end()
     return said + text[last:], places
 
 
@@ -4192,7 +3956,7 @@ def check_voice(out_dir: Path) -> None:
     """Measure every recording: clipping, long silences, and sections that are louder, softer,
     faster or slower than the others. Pronunciation and feeling need your ear."""
     checks, found = Checks(out_dir), []
-    for sec in parse_narration_sections(read_step_file(step_path(out_dir, STEPS_BY_NUMBER[2])) or ""):
+    for sec in parse_narration_sections(read_step_file(script_path(out_dir)) or ""):
         path = out_dir / "audio" / f"narration_{sec['section']:02d}.mp3"
         if not path.is_file():
             continue
@@ -4213,7 +3977,8 @@ def check_voice(out_dir: Path) -> None:
             problems.append(f"it is {loud - middle([f[2] for f in found]):+.0f} dB louder or softer than the other sections")
         if len(found) > 2 and not 0.67 < speed / middle([f[3] for f in found]) < 1.5:
             problems.append("it is spoken much faster or slower than the other sections")
-        checks.put(f"Voice {int(path.stem[-2:])}", {"checked": True, "mark": digest(path.read_bytes()),
+        number = int(path.stem.rsplit("_", 1)[1])
+        checks.put(f"Voice {number}", {"checked": True, "mark": digest(path.read_bytes()),
                    "file": path.relative_to(out_dir).as_posix(),
                    "problems": [{"severity": "minor", "quote": "", "problem": p, "fix": "listen to it"} for p in problems]})
         if problems:
@@ -4236,17 +4001,11 @@ def run_voice(out_dir: Path, overwrite: bool, entry: dict) -> bool:
         log.error("%d narration section(s) failed: %s", len(failed), failed)
         return False
     text = " ".join(s["text"] for s in parse_narration_sections(
-        read_step_file(step_path(out_dir, STEPS_BY_NUMBER[2])) or ""))
+        read_step_file(script_path(out_dir)) or ""))
     seconds = sum(r.get("duration_sec") or 0 for r in records)
     if seconds and not any(map(is_unspaced, text[:200])):
         fact("Voice speed", f"{round(count_words(text) * 60 / seconds)} words per minute; prompts.py plans "
              f"with {P.WORDS_PER_MINUTE} (LANGUAGE_SPEED)")
-    spare = SECTION_GAP_SECONDS * len(records) + OUTRO_SECONDS
-    if seconds and abs(seconds + spare - TOTAL_SECONDS) > 0.15 * TOTAL_SECONDS:
-        log.warning("The video will last about %s instead of %s min. The voice sets the timing. To get closer, make "
-                    "the script about %.0f%% %s, or change LANGUAGE_SPEED", clock(seconds + spare), clock(TOTAL_SECONDS),
-                    abs(1 - (TOTAL_SECONDS - spare) / seconds) * 100,
-                    "shorter" if seconds + spare > TOTAL_SECONDS else "longer")
     new = sum(r.get("status") == "generated" for r in records)
     if new or not any(k.startswith("Voice ") for k in Checks(out_dir).all()):
         check_voice(out_dir)
@@ -4360,7 +4119,7 @@ def prepare_video_inputs(out_dir: Path, strict: bool = True) -> List[dict]:
     joined together they are the untouched narration. strict=False (preview) accepts
     that most images do not exist yet.
     """
-    texts = {n: read_step_file(step_path(out_dir, STEPS_BY_NUMBER[n])) for n in (2, 3)}
+    texts = {2: read_step_file(script_path(out_dir)), 3: read_step_file(step_path(out_dir, STEPS_BY_NUMBER[3]))}
     for n, text in texts.items():
         if not text:
             raise VideoGenConfigError(f"step {n} output not found - run the text steps")
@@ -4519,22 +4278,18 @@ JOIN_SECONDS = {"soft": None, "slow": 0.8, "black": 0.8, "cut": 0.0}     # None 
 def edit_decisions(scenes: List[dict]) -> List[dict]:
     """The edit list of the renderer, from the Transition and Camera lines of step 3: how each
     scene begins (soft, slow, black or cut) and how a still picture moves."""
-    edits, before = [], ""
+    edits = []
     for sc in scenes:
-        join = ("black" if re.search(r"\b(?:to|into|through) (?:black|darkness)\b", before) else
-                "cut" if re.search(r"\b(?:hard|sharp|sudden|abrupt)\w*\b|\bcuts?\b", before) else
-                "slow" if re.search(r"\bdissolv|\bfades?\b|\bgives? way\b|\b(?:becomes?|turns? (?:in)?to)\b", before)
-                else "soft")
+        join = "soft"             # the same calm dissolve everywhere; EDITS changes single scenes
         camera = label_value(sc["source"], "Camera").lower()
         move = next((m for m, words in (
             ("out", "pull back|pulls back|zoom out"), ("left", "pan left"), ("right", "pan right"), ("up", "tilt up"),
-            ("down", "tilt down"), ("right", "drift"), ("in", "push in|pushes in|zoom in"), ("still", "still|static"))
+            ("down", "tilt down"), ("right", "drift"), ("in", "push in|pushes in|zoom in"))
             if re.search(words, camera)), "")
         join = str(EDITS.get(sc["scene"], join)).lower()
         if join not in JOIN_SECONDS:
             raise VideoGenConfigError(f"EDITS: scene {sc['scene']} has '{join}', use {', '.join(JOIN_SECONDS)}")
         edits.append({"join": join, "move": move})
-        before = label_value(sc["source"], "Transition").lower()
     return edits
 
 
@@ -4548,9 +4303,9 @@ def video_fingerprint(out_dir: Path) -> str:
         SUBTITLE_MAX_CHARS, LOUDNESS_LUFS, CROSSFADE_SECONDS, END_FADE_SECONDS,
         MUSIC_LUFS, VIDEO_CRF, AUDIO_BITRATE]
     for f in sorted(p for p in (work_dir(out_dir) / "video_input").rglob("*") if p.is_file()):
-        parts += [f.name, hashlib.sha256(f.read_bytes()).hexdigest()]
+        parts += [f.name, file_sha256(f)]
     if MUSIC_FILE:
-        parts.append(hashlib.sha256(music_path().read_bytes()).hexdigest())
+        parts.append(file_sha256(music_path()))
     return fingerprint(*parts)
 
 
@@ -4593,7 +4348,7 @@ def run_video(out_dir: Path, overwrite: bool, entry: dict) -> bool:
         "size": [WIDTH, HEIGHT], "fps": FPS, "crf": VIDEO_CRF, "draft": draft}, measured=made["measured"],
         music=Path(MUSIC_FILE).name if MUSIC_FILE else None)
     Checks(out_dir).put("Video file", {
-        "checked": True, "mark": digest(out_video.read_bytes()), "file": out_video.relative_to(out_dir).as_posix(),
+        "checked": True, "mark": file_sha256(out_video)[:16], "file": out_video.relative_to(out_dir).as_posix(),
         "problems": [{"severity": "minor", "quote": "", "problem": p, "fix": ""} for p in made["remarks"]]})
     fact("Measured", made["measured"]["text"])
     for remark in made["remarks"]:
@@ -4702,6 +4457,29 @@ class Tickets:
             write_atomic(self.path, json.dumps(data, indent=1))
 
 
+def _submit_once(url: str, body: dict) -> dict:
+    """Send a paid order. It is repeated only when it certainly did not arrive (refused connection,
+    HTTP 429): after a time-out or a server error fal.ai may already have accepted it."""
+    delay = 2.0
+    for attempt in range(1, IMAGE_RETRIES + 1):
+        try:
+            return _fal_call(url, body, "POST")
+        except OSError as exc:
+            refused = isinstance(getattr(exc, "reason", None), ConnectionRefusedError)
+            if not (refused or str(exc).startswith("HTTP 429")):
+                raise SubmitUnknown(f"no answer to the order ({exc}). It may have been accepted and billed: "
+                                    "look at your fal.ai requests before you run again") from exc
+            if attempt == IMAGE_RETRIES:
+                raise RuntimeError(f"no success after {attempt} attempts: {exc}") from exc
+            time.sleep(delay)
+            delay *= 2
+    raise AssertionError("unreachable")
+
+
+class SubmitUnknown(ImageGenConfigError):
+    """A paid order got no answer: nothing more is ordered in this run."""
+
+
 class NotFetched(RuntimeError):
     """A paid result could not be downloaded; it can still be fetched later."""
 
@@ -4732,7 +4510,9 @@ def make_clip(job: dict) -> float:
     price = job["seconds"] * CLIP_PRICES[CLIP_QUALITY]
     SPEND.pay("clips", price)
     try:
-        ticket = _patiently(lambda: _fal_call(f"https://queue.fal.run/{CLIP_MODEL}", body, "POST"))
+        ticket = _submit_once(f"https://queue.fal.run/{CLIP_MODEL}", body)
+    except SubmitUnknown:
+        raise                                 # stays counted: it may be billed
     except Exception:
         SPEND.add("clips", -price)            # refused: not charged
         raise
@@ -4853,7 +4633,7 @@ def make_checked_clip(out_dir: Path, job: dict) -> Optional[float]:
         found = look_at_clip(job) if CHECK_CLIPS else None
         if found is None:
             return length
-        entry = {**found, "checked": True, "mark": digest(job["path"].read_bytes()),
+        entry = {**found, "checked": True, "mark": file_sha256(job["path"])[:16],
                  "file": f"video/clips/{job['path'].name}", "made_from": job["mark"]}
         if not serious(found):
             checks.put(key, entry)
@@ -4891,7 +4671,7 @@ def run_clips(out_dir: Path, overwrite: bool, entry: dict) -> Optional[bool]:
     if faulty:
         log.warning("Not animated, because their pictures have faults: scenes %s. Redraw them "
                     "(REDO_SCENES), or approve them: python pipeline.py --approve %s", faulty,
-                    " ".join(f'"{"Short, scene" if out_dir.name == "short" else "Scene"} {n}"' for n in faulty))
+                    " ".join(f'"Scene {n}"' for n in faulty))
     if refused:
         log.warning("Not tried again, because their clips had faults before: scenes %s. REDO_CLIPS "
                     "makes them again", refused)
@@ -4938,7 +4718,7 @@ def run_clips(out_dir: Path, overwrite: bool, entry: dict) -> Optional[bool]:
                 and not Checks(out_dir).get(key) and not VISION["off"]):
             found = look_at_clip(j)
             if found is not None:
-                Checks(out_dir).put(key, {**found, "checked": True, "mark": digest(j["path"].read_bytes()),
+                Checks(out_dir).put(key, {**found, "checked": True, "mark": file_sha256(j["path"])[:16],
                                           "file": f"video/clips/{j['path'].name}", "made_from": j["mark"]})
     done = plan_clips(out_dir, records)
     _write_clip_index(out_dir, done)
@@ -5122,6 +4902,14 @@ def mix_effects(sound: Path, folder: Path, out: Path, ffmpeg: str) -> int:
 THUMB_W, THUMB_H = 1280, 720
 
 
+def unwrap(text: str) -> str:
+    """Without the marks around the whole text; a quoted word inside keeps both its marks."""
+    text = text.strip(" *")
+    if len(text) > 1 and text[0] in "\"“" and text[-1] in "\"”" and not re.search("[\"“”]", text[1:-1]):
+        text = text[1:-1].strip()
+    return text
+
+
 def thumbnail_plan(youtube_md: str) -> dict:
     m = re.search(r"^#{1,3}[ \t]*Thumbnail[ \t]*$(.*?)(?=^#{1,3}[ \t]|\Z)", youtube_md, re.S | re.M | re.I)
     block = m.group(1) if m else ""
@@ -5131,7 +4919,7 @@ def thumbnail_plan(youtube_md: str) -> dict:
         label_value(block, "Text"), label_value(block, "Second choice")]
     return {"character": label_value(block, "Character").strip(" .*"),
             "side": "right" if "right" in side else "left",
-            "texts": [t.strip(" \"“”*") for t in texts if t.strip(" \"“”*")],
+            "texts": [t for t in map(unwrap, texts) if t],
             "prompt": re.sub(r"\s+", " ", fenced.group(1)).strip() if fenced else ""}
 
 
@@ -5223,7 +5011,10 @@ def run_thumbnail(out_dir: Path, overwrite: bool, entry: dict) -> bool:
             {"subjects": [plan["character"]] if plan["character"] else None, "raw": plan["prompt"]}, lib)
             if lib[n]["kind"] == "character" and lib[n]["file"]][:1]
         refs = [(lib[n]["file"].name, lib[n]["file"].read_bytes()) for n in names]
-        text_prompt = plan["prompt"].rstrip(" .") + ". " + P.IMAGE_ENDING.strip()
+        ending, style = P.IMAGE_ENDING.strip(), P.VIDEO_STYLE.strip()
+        if " ".join(style.split()) in " ".join(plan["prompt"].split()):
+            ending = ending.replace(style, "").strip()
+        text_prompt = plan["prompt"].rstrip(" .") + ". " + ending
         prompt = (fill("THUMBNAIL_PICTURE", P.THUMBNAIL_PICTURE_PROMPT, {
             **P.THUMBNAIL_PICTURE_VARIABLES, "who": lib[names[0]]["name"], "side": side,
             "scene": text_prompt}).strip() if refs else text_prompt)
@@ -5275,82 +5066,6 @@ def run_thumbnail(out_dir: Path, overwrite: bool, entry: dict) -> bool:
 # =============================================================================
 # THE SHORT - the same engine on a small story folder, in portrait format
 # =============================================================================
-def short_settings() -> Dict[str, object]:
-    """What is different from the full video. Everything else is shared."""
-    return {
-        "WIDTH": 1080, "HEIGHT": 1920, "OUTPUT_NAME": "youtube_short.mp4",
-        "FAL_SIZES": {k: (h, w, usd) for k, (w, h, usd) in FAL_SIZES.items()},
-        "IMAGE_WIDTH": IMAGE_HEIGHT, "IMAGE_HEIGHT": IMAGE_WIDTH,
-        "IMAGE_ENDING": IMAGE_ENDING.replace("16:9 framing", "vertical 9:16 framing"),
-        "TOTAL_SECONDS": round(P.SHORT_SECONDS),
-        # large words above the buttons and the title that YouTube lays over a Short
-        "SUBTITLE_FONT_SIZE": 128, "SUBTITLE_MAX_WORDS": 4, "SUBTITLE_MAX_LETTERS": 18,
-        "SUBTITLE_MARGINS": (90, 540),
-        # it starts again by itself: no black end, no long silence
-        "OUTRO_SECONDS": 0.0, "END_FADE_SECONDS": 0.0, "CROSSFADE_SECONDS": 0.2,
-        "ANIMATE_SCENES": SHORT_CLIPS, "REDO_SCENES": REDO_SHORT_SCENES, "REDO_CLIPS": [],
-        "MAX_MISSING_IMAGES": 0.0}
-
-
-@contextlib.contextmanager
-def portrait():
-    """Use the settings of the Short inside a with block."""
-    new = short_settings()
-    old = {name: globals()[name] for name in new}
-    globals().update(new)
-    try:
-        yield
-    finally:
-        globals().update(old)
-
-
-def run_short(out_dir: Path, overwrite: bool, entry: dict) -> bool:
-    """Step 16: pictures, voice and video of 15_short.md. The character sheets of the full
-    video are used, so the people look the same."""
-    folder = short_dir(out_dir)
-    text = read_step_file(step_path(out_dir, STEPS_BY_NUMBER[15])) or ""
-    scenes = parse_scenes(text)
-    if check_short(text):
-        log.error("Step 16 stopped: 15_short.md cannot be used: %s", "; ".join(check_short(text)))
-        return False
-    lib = reference_library(out_dir)
-    needed = {n for s in extract_image_prompts(text) for n in match_reference_names(s, lib)[:IMAGE_MAX_REFERENCES]}
-    absent = sorted(lib[n]["name"] for n in needed if not lib[n]["file"])
-    people = {n for n in needed if lib[n]["kind"] == "character"}
-    if people and not any(lib[n]["file"] for n in people):
-        log.error("Step 16 stopped: there are no character sheets yet, turn on STEP_8_CHARACTER_SHEETS")
-        return False
-    if absent:
-        log.warning("No sheet for %s: drawn from the description only", ", ".join(absent))
-    # the files that the engine reads; 15_short.md is the one to edit
-    note = "Made from 15_short.md by step 16. Edit that file, not this one."
-    pictures = "\n\n".join(s["source"] for s in scenes)
-    spoken = "\n".join(f"**Narrator:** {s['narration']}" for s in scenes)
-    for n, body in ((2, f"## Short (0:00 - 0:{min(59, round(P.SHORT_SECONDS))})\n\n{spoken}"), (3, pictures),
-                    (4, read_step_file(step_path(out_dir, STEPS_BY_NUMBER[4])) or ""), (5, pictures)):
-        write_atomic(step_path(folder, STEPS_BY_NUMBER[n]), f"{note}\n\n{HEADER_MARKER}\n\n{body}\n")
-
-    parts: List[dict] = []
-
-    def part(run: Callable[..., Any], *args: Any) -> Any:
-        parts.append({"status": "done", "note": ""})
-        return run(folder, overwrite, *args, parts[-1])
-    with portrait():
-        log.info("Drawing %d vertical pictures", len(scenes))
-        if not part(run_scenes, True) or not part(run_voice):
-            return False
-        if ANIMATE_SCENES != [] and not part(run_clips):
-            entry["status"] = "gaps"
-            log.warning("Some clips of the Short are missing, their pictures get a slow zoom")
-        if not part(run_video):
-            return False
-        entry["note"] = f"short/{parts[-1]['note']}"
-        seconds = (load_manifest(folder).get("video") or {}).get("video_seconds", 0)
-    if all(p["status"] == "reused" for p in parts):
-        entry["status"] = "reused"
-    if seconds > 60:
-        log.warning("The Short lasts %.0f seconds. Shorter ones are watched to the end more often", seconds)
-    return True
 
 
 def shorten(text: str, length: int = 150) -> str:
@@ -5360,28 +5075,7 @@ def shorten(text: str, length: int = 150) -> str:
 
 def describe(n: int, content: str) -> None:
     """The useful facts of a finished text, so that the file need not be opened for them."""
-    if n == 1:
-        question = label_value(content, "Central question")
-        if question:
-            fact("Question", shorten(question))
-        heads = [TIME_RANGE_RE.sub("", h).strip(" *:-–—|") for level, h in SECTION_HEADING_RE.findall(content)
-                 if TIME_RANGE_RE.search(h)]
-        if heads:
-            fact("Sections", " > ".join(heads))
-    elif n == 2:
-        sections = parse_narration_sections(content)
-        text = " ".join(s["text"] for s in sections)
-        words, pauses = count_words(text), sum(len(s["pauses"]) for s in sections)
-        spoken = [m.group(1) for line in mark_labels(content).splitlines()
-                  if (m := SPEAKER_RE.match(line.strip())) and line.strip()[m.end():].strip()]
-        lines = sum(not re.match(r"narrator|pause", s, re.I) for s in spoken)
-        fact("Length", f"{words} words (limit {WORD_BUDGET}), about "
-             f"{clock(words * 60 / P.WORDS_PER_MINUTE + P.SILENT_SECONDS)} min of video")
-        fact("Opening", shorten(re.split(r"(?<=[.!?।॥])\s", text)[0]))
-        fact("Techniques", f"{len(sections)} sections, {lines} dialogue lines, {pauses} dramatic pause(s)")
-        if not lines and P.DURATION_MIN > 1:
-            log.warning("The script has no dialogue: see that it does not sound like a report")
-    elif n == 3:
+    if n == 3:
         scenes = parse_scenes(content)
         words = sum(count_words(s["narration"]) for s in scenes)
         shots = Counter(re.split(r"[,;.]", label_value(s["source"], "Shot").lower())[0].strip() for s in scenes)
@@ -5401,36 +5095,26 @@ def describe(n: int, content: str) -> None:
     elif n == 6:
         effects = parse_effects(content)
         fact("Effects", "; ".join(f"scene {e['scene']}: {shorten(e['sound'], 45)}" for e in effects) or "none")
-    if n == 15:
-        scenes = parse_scenes(content)
-        words = sum(count_words(s["narration"]) for s in scenes)
-        fact("Short", f"{len(scenes)} pictures, {words} words (limit {P.SHORT_WORDS}), about "
-             f"{words * 60 / P.WORDS_PER_MINUTE:.0f} seconds")
-        fact("First words", shorten(scenes[0]["narration"]) if scenes else "")
     if n == 13:
         fact("Search", ", ".join(re.findall(r"^\d+[.)][ \t]*(.+)$", youtube_parts(content).get("search phrases", ""), re.M)))
-    if n in (13, 15):
         for i, t in enumerate(re.findall(r"^\d+[.)][ \t]*(.+)$", youtube_parts(content).get("titles", ""), re.M), 1):
             fact(f"Title {i}", t)
 
 
 def show_plan(selected: List[int], out_dir: Path, overwrite: bool) -> None:
-    show("head", "STORY VIDEO PIPELINE")
+    show("head", "VIDEO AUDIOBOOK PIPELINE")
     fact("Title", P.TITLE)
     fact("Source", P.SOURCE)
     fact("Language", f"{P.LANGUAGE} ({P.LANGUAGE_CODE}), {P.WORDS_PER_MINUTE} words per minute")
-    fact("Length", f"{P.DURATION_MIN} min, {P.FEWEST_SCENES} to {P.MOST_SCENES} scenes, at most {WORD_BUDGET} words")
+    fact("Length", f"{P.DURATION_MIN} min, {P.FEWEST_SCENES} to {P.MOST_SCENES} scenes, {P.SCRIPT_WORDS} words from {P.SCRIPT_FILE}")
     fact("Steps", ", ".join(f"{n} {STEP_TITLES[n]}" for n in selected)
          + ("   OVERWRITE: everything is made again" if overwrite else ""))
     off = [n for n in STEP_NAMES if n not in selected]
     if off:
         fact("Not in this run", ", ".join(f"{n} {STEP_TITLES[n]}" for n in off))
-    if 15 in selected or 16 in selected:
-        fact("Short", f"{P.SHORT_SECONDS} seconds, {P.SHORT_SCENES} vertical pictures, moving: "
-             + (SHORT_CLIPS if SHORT_CLIPS == "all" else ", ".join(map(str, SHORT_CLIPS)) or "none"))
     fact("Quality", f"pictures {IMAGE_QUALITY}, clips {CLIP_QUALITY}, video {WIDTH}x{HEIGHT}")
     fact("Checks", ", ".join(name for name, on in (
-        ("facts", CHECK_FACTS), ("continuity", CHECK_SCENES), (f"pictures (redrawn up to {PICTURE_RETRIES}x)", CHECK_PICTURES),
+        ("continuity", CHECK_SCENES), (f"pictures (redrawn up to {PICTURE_RETRIES}x)", CHECK_PICTURES),
         (f"clips (remade up to {CLIP_RETRIES}x)", CHECK_CLIPS)) if on) or "off")
     fact("Sound", f"{Path(MUSIC_FILE).name if MUSIC_FILE else 'no music'}, "
          f"{'up to ' + str(P.EFFECT_COUNT) + ' effects' if SOUND_EFFECTS else 'no effects'}")
@@ -5440,8 +5124,7 @@ def show_plan(selected: List[int], out_dir: Path, overwrite: bool) -> None:
 def show_result(out_dir: Path, started: float, code: int) -> None:
     """The table at the end: every step, its time and cost, and what to do next."""
     write_review(out_dir)
-    for folder in (out_dir, short_dir(out_dir)):
-        refresh_assets(folder)
+    refresh_assets(out_dir)
     story = SPEND.save(out_dir)
     show("head", "FINISHED" if code == 0 else "NOT FINISHED")
     show("raw", "  %s", paint(f"{'Step':<24}{'Status':<12}{'Time':>6}{'Cost':>9}   Result", "dim"))
@@ -5468,9 +5151,6 @@ def show_result(out_dir: Path, started: float, code: int) -> None:
         fact("Draft", short_path(video.with_name(f"draft_{OUTPUT_NAME}")))
     if (out_dir / "images" / "thumbnail.jpg").exists():
         fact("Thumbnail", short_path(out_dir / "images" / "thumbnail.jpg"))
-    short = short_dir(out_dir) / "video" / "youtube_short.mp4"
-    if short.exists():
-        fact("Short", short_path(short))
     items = [(k, e) for k, e in review_items(out_dir) if serious(e)]
     if items:
         log.warning("Look at these before you publish (all points: 00_review.md):")
@@ -5478,7 +5158,7 @@ def show_result(out_dir: Path, started: float, code: int) -> None:
             fact(key[:22], shorten(told(serious(entry)), 200))
         if len(items) > 12:
             fact("and more", f"{len(items) - 12} others in 00_review.md")
-    if video.exists() or short.exists():
+    if video.exists():
         stopping = blockers(all_items(out_dir))
         if stopping:
             log.warning("NOT READY TO PUBLISH: %s. See 00_review.md",
@@ -5828,6 +5508,30 @@ def split_phrase(words: List[Tuple[float, float, str]], max_words: int, max_dur:
     return lines[::-1]
 
 
+def join_short(cues: List[list], max_dur: float) -> List[list]:
+    """A line that would only flash joins a neighbour, up to two rows on the screen."""
+    def seconds(i: int) -> float:
+        until = cues[i + 1][0][0] if i + 1 < len(cues) else cues[i][-1][1]
+        return until - cues[i][0][0]
+
+    def fits(a: list, b: list) -> bool:
+        return (b[0][0] - a[-1][1] < SUBTITLE_HOLD_SECONDS and b[-1][1] - a[0][0] <= max_dur
+                and sum(text_width(w[2].strip()) + 1 for w in a + b) <= 2 * SUBTITLE_MAX_LETTERS - 8)
+    cues = list(cues)
+    i = 0
+    while i < len(cues):
+        letters = sum(len(w[2]) for w in cues[i])
+        hurried = seconds(i) < SUBTITLE_SHORT_SECONDS or letters > SUBTITLE_LETTERS_PER_SECOND * seconds(i)
+        near = [j for j in (i - 1, i) if hurried and 0 <= j < len(cues) - 1 and fits(cues[j], cues[j + 1])]
+        if near:
+            j = min(near, key=lambda k: cues[k + 1][-1][1] - cues[k][0][0])
+            cues[j:j + 2] = [cues[j] + cues[j + 1]]
+            i = j
+        else:
+            i += 1
+    return cues
+
+
 def words_to_cues(words: List[Tuple[float, float, str]],
                   max_words: int = SUBTITLE_MAX_WORDS,
                   max_dur: float = SUBTITLE_MAX_DURATION,
@@ -5863,12 +5567,16 @@ def words_to_cues(words: List[Tuple[float, float, str]],
         [cue] if any(is_unspaced(c) for _, _, t in cue for c in t)
         else split_phrase(cue, max_words, max_dur))]
 
+    cues = join_short(cues, max_dur)
+
     out: List[Tuple] = []
     for i, cue in enumerate(cues):
         start = cue[0][0]
         end = max(cue[-1][1], start + min_dur)
         if i + 1 < len(cues):                    # overlapping cues would stack
-            end = min(end, cues[i + 1][0][0])
+            next_start = cues[i + 1][0][0]
+            # a line stays until the next one, so that the text does not flicker
+            end = next_start if next_start - end < SUBTITLE_HOLD_SECONDS else min(end, next_start)
         text = "".join(t for _, _, t in cue)
         text = re.sub(r"\s+", " ", re.sub(r"[{}\\]", "", text)).strip()
         if text and end - start >= 0.02:
@@ -6032,7 +5740,7 @@ def clip_filter(frames: int, length: float, tail: int = 0) -> str:
     need = frames / FPS + CROSSFADE_SECONDS
     slower = max(1.0, need / max(length, 0.1))
     first, count = (frames, tail) if tail else (0, frames)
-    return (f"setpts=(PTS-STARTPTS)*{slower:.6f},fps={FPS},"
+    return (f"setpts=(PTS-STARTPTS)*{slower:.6f},format=yuv420p,framerate=fps={FPS},"
             f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase:flags=lanczos,"
             f"crop={WIDTH}:{HEIGHT},setsar=1,tpad=stop_mode=clone:stop_duration=2,"
             f"trim=start_frame={first}:end_frame={first + count},setpts=PTS-STARTPTS,"
@@ -6087,13 +5795,14 @@ def music_curve(spans: List[Tuple[float, float]], pauses: List[Tuple[float, floa
                 total: float) -> List[List[float]]:
     """[second, dB] points: the opening is present, the story starts low, the music grows
     into the climax, falls back for the ending and swells once the last word is spoken."""
+    if spans and not MUSIC_CLIMAX_DB and not MUSIC_PAUSE_DB:     # flat, rising only after the last word
+        end = spans[-1][1]
+        return [[0.0, 0.0], [round(end, 2), 0.0], [round(min(total, end + 1.5), 2), 3.0]]
     n = len(spans)
     if n < 3:
         points = [[0.0, 0.0]]
     else:
-        names = [name for *_, name, _ in P.STAGE_PLAN]
-        climax = next((i for i, name in enumerate(names) if "climax" in name.lower()), n - 2)
-        climax = climax if len(names) == n and 0 < climax < n - 1 else n - 2
+        climax = n - 2
         points = [[0.0, 1.0], [spans[0][1], 1.0], [spans[0][1] + 1.5, -2.0]]
         if climax > 1:
             points.append([max(points[-1][0] + 0.1, spans[climax][0]), 0.5 * MUSIC_CLIMAX_DB])
@@ -6110,7 +5819,7 @@ def music_curve(spans: List[Tuple[float, float]], pauses: List[Tuple[float, floa
                 return x + (z - x) * (t - a) / max(0.001, b - a)
         return points[-1][1] if t > points[0][0] else points[0][1]
     for a, b in pauses:
-        if b - a < 0.4:
+        if b - a < 0.4 or not MUSIC_PAUSE_DB:      # 0 = the music stays as it is
             continue
         # the drop begins with the last word, the music returns with the revelation
         dip = [[max(0.0, a - 0.25), level(a - 0.25)], [a + 0.05, MUSIC_PAUSE_DB],
@@ -6220,15 +5929,20 @@ def inspect_video(path: Path, frames: int, ffmpeg: str, ffprobe: str) -> Tuple[D
                     f"true peak {peak:.1f} dBTP"}, remarks
 
 
-def film_sheet(video: Path, moments: Sequence[Tuple[str, float]], columns: int, width: int) -> bytes:
+def film_sheet(video: Path, moments: Sequence[Tuple[str, float]], columns: int, width: int,
+               frames: Optional[Dict[float, bytes]] = None) -> bytes:
     """Frames of the finished video in one picture, each with its name."""
     from PIL import Image, ImageDraw, ImageFont
     height = round(width * HEIGHT / WIDTH)
     sheet = Image.new("RGB", (columns * width, -(-len(moments) // columns) * (height + 26)), "black")
     for i, (name, t) in enumerate(moments):
-        data = run_tool([find_tool("ffmpeg"), "-v", "error", "-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1",
-                         "-vf", f"scale={width}:{height}", "-f", "image2pipe", "-c:v", "png", "-"],
-                        capture_output=True).stdout
+        data = None if frames is None else frames.get(t)
+        if not data:
+            data = run_tool([find_tool("ffmpeg"), "-v", "error", "-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1",
+                             "-vf", f"scale={width}:{height}", "-f", "image2pipe", "-c:v", "png", "-"],
+                            capture_output=True).stdout
+            if frames is not None:
+                frames[t] = data
         x, y = i % columns * width, i // columns * (height + 26)
         ImageDraw.Draw(sheet).text((x + 6, y + 4), name, fill="white", font=ImageFont.load_default(16))
         if data:
@@ -6242,23 +5956,29 @@ def film_sheet(video: Path, moments: Sequence[Tuple[str, float]], columns: int, 
 def check_film(out_dir: Path, video: Path, records: List[dict]) -> None:
     """Look at the assembled video as a whole: the same faces, style and light from scene to
     scene, repeated pictures, and subtitles on the real frames. Saves video/contact_sheet.jpg."""
-    checks, mark = Checks(out_dir), digest(video.read_bytes())
+    checks, mark = Checks(out_dir), file_sha256(video)[:16]
     if checks.get("Finished video").get("mark") == mark:
         return
     moments = [(f"Scene {r['scene']}  {clock(r['start'])}", (r["start"] + r["end"]) / 2) for r in records]
     columns, width, most = (3, 512, 9) if WIDTH > HEIGHT else (5, 306, 10)
-    write_atomic(video.with_name("contact_sheet.jpg"), film_sheet(video, moments, columns, width))
+    frames: Dict[float, bytes] = {}
+    write_atomic(video.with_name("contact_sheet.jpg"), film_sheet(video, moments, columns, width, frames))
     if not CHECK_PICTURES or AI is None or not hasattr(P, "FILM_CHECK_PROMPT"):
         return
-    lib = reference_library(out_dir if out_dir.name != "short" else out_dir.parent)
+    lib = reference_library(out_dir)
     people = [r for r in lib.values() if r["kind"] == "character" and r["file"]][:4]
     problems, looked = [], True
     log.info("Looking at the finished video as a whole")
     for i in range(0, len(moments), most):
-        found = ask_checker("FILM_CHECK", {
-            "people": ", ".join(r["name"] for r in people) or "none"},
-            [film_sheet(video, moments[i:i + most], columns, width)]
-            + [small_jpeg(r["file"].read_bytes(), 512) for r in people])
+        try:
+            found = ask_checker("FILM_CHECK", {
+                "people": ", ".join(r["name"] for r in people) or "none"},
+                [film_sheet(video, moments[i:i + most], columns, width, frames)]
+                + [small_jpeg(r["file"].read_bytes(), 512) for r in people])
+        except SpendingLimit as exc:             # the video is already written
+            log.warning("The finished video was not checked: %s", exc)
+            found, looked = None, False
+            break
         looked = looked and found is not None
         problems += found["problems"] if found else []
     if looked:
@@ -6523,9 +6243,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         logging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(message)s")
         return _transcribe_child(raw)
     parser = argparse.ArgumentParser(
-        description="Story video pipeline. Choose the steps at the top of pipeline.py, "
-                    "write the story in prompts.py.")
-    parser.add_argument("--steps", help="only these steps, e.g. 1-5 or 9,11 "
+        description="Video audiobook pipeline. Choose the steps at the top of pipeline.py, "
+                    "set the chapter in prompts.py.")
+    parser.add_argument("--steps", help="only these steps, e.g. 3-5 or 9,11 "
                                         "(default: the switches in the file)")
     parser.add_argument("--overwrite", action="store_true",
                         help="make the chosen steps again even if they are finished")
@@ -6534,7 +6254,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--dry-run", action="store_true",
                         help="save the filled-in prompts; nothing is paid for")
     parser.add_argument("--approve", nargs="+", metavar="NAME",
-                        help='use these although a check objects, e.g. "Scene 6" "Clip 4" Script, or all')
+                        help='use these although a check objects, e.g. "Scene 6" "Clip 4" pictures voice, or all')
     args = parser.parse_args(raw)
 
     selected = parse_steps(args.steps) if args.steps else switched_on()
@@ -6542,9 +6262,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         raise SystemExit("FATAL: every step is switched off at the top of pipeline.py")
     warnings = check_prompts()
     out_dir = OUTPUT_DIR / title_folder(P.TITLE)
-    if RELEASE_MODE not in ("final", "draft") or set(WAIT_FOR_APPROVAL) - {"script", "pictures", "voice"}:
-        raise SystemExit('FATAL: RELEASE_MODE is "final" or "draft"; WAIT_FOR_APPROVAL may hold "script", '
-                         '"pictures" and "voice"')
+    if RELEASE_MODE not in ("final", "draft") or set(WAIT_FOR_APPROVAL) - {"pictures", "voice"}:
+        raise SystemExit('FATAL: RELEASE_MODE is "final" or "draft"; WAIT_FOR_APPROVAL may hold "pictures" '
+                         'and "voice"')
     setup_logging(out_dir)
     if args.check or args.dry_run:
         return _run(args, selected, out_dir, warnings)
@@ -6554,13 +6274,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 2
         if args.approve:
             return approve(out_dir, args.approve)
-        for folder in (out_dir, short_dir(out_dir)):          # left over from a run that was cut off
-            shutil.rmtree(work_dir(folder) / "video_tmp", ignore_errors=True)
+        shutil.rmtree(work_dir(out_dir) / "video_tmp", ignore_errors=True)    # from a cut-off run
         return _run(args, selected, out_dir, warnings)
 
 
 def _run(args: argparse.Namespace, selected: List[int], out_dir: Path, warnings: List[str]) -> int:
     started = time.monotonic()
+    prepare_script(out_dir)
     RUN_STEPS[:] = selected
     show_plan(selected, out_dir, args.overwrite or OVERWRITE)
     for text_line in warnings:
@@ -6572,18 +6292,18 @@ def _run(args: argparse.Namespace, selected: List[int], out_dir: Path, warnings:
     # Everything the chosen steps need is checked before the first paid request.
     chosen = set(STEP_NAMES if args.check else selected)
     text = bool(chosen & set(STEPS_BY_NUMBER))
-    clips = 11 in chosen and ANIMATE_SCENES != [] or 16 in chosen and SHORT_CLIPS != []
-    looks = CHECK_PICTURES and bool(chosen & {8, 9, 12, 14, 16}) or CHECK_CLIPS and clips
-    draws = bool(chosen & {8, 9, 16}) or 14 in chosen and not THUMBNAIL_SCENE
-    problems = check_requirements(text, draws or 14 in chosen or looks, bool(chosen & {10, 16}),
-                                  bool(chosen & {12, 16}), clips, draws)
+    clips = 11 in chosen and ANIMATE_SCENES != []
+    looks = CHECK_PICTURES and bool(chosen & {8, 9, 12, 14}) or CHECK_CLIPS and clips
+    draws = bool(chosen & {8, 9}) or 14 in chosen and not THUMBNAIL_SCENE
+    problems = check_requirements(text, draws or 14 in chosen or looks, 10 in chosen,
+                                  12 in chosen, clips, draws)
     if not args.check:
         problems += [f"{STEP_NAMES[n]} needs the text of step(s) {need} - turn them on too"
                      for n, need in missing_inputs(selected, load_cached_outputs(out_dir)).items()]
     if not problems:
         models = ([FAL_TEXT_MODEL] if draws and IMAGE_PROVIDER == "fal" else []) + (
             [CLIP_MODEL] if clips else [])
-        problems = account_problems(out_dir, models, sorted(chosen & {10, 16}))
+        problems = account_problems(out_dir, models, sorted(chosen & {10}))
     if problems:
         log.error("Cannot start:\n%s", "\n".join(f"  - {p}" for p in problems))
         return 2
@@ -6591,7 +6311,7 @@ def _run(args: argparse.Namespace, selected: List[int], out_dir: Path, warnings:
     code = 1
     try:
         client: Optional[OpenAI] = None
-        if (looks or CHECK_FACTS and 2 in chosen) and not text and (
+        if looks and not text and (
                 OpenAI is None or not os.environ.get("ARENA_API_KEY", "").strip()):
             log.warning("Without ARENA_API_KEY and the 'openai' package nothing is checked in this run")
         elif text or looks:
