@@ -1405,7 +1405,7 @@ def check_prompts() -> List[str]:
         warnings.append(f"The voice model does not list the language {SUBTITLE_LANGUAGE!r}; it "
                         "will guess from the text. Listen to the result.")
     warnings.extend(P.SCRIPT_WARNINGS)
-    for name in ("REPAIR", "TUNE", "CHARACTER_SHEET", "OBJECT_SHEET", "PLACE_SHEET", "SCENE_IMAGE",
+    for name in ("REPAIR", "TUNE", "CHARACTER_SHEET", "OBJECT_SHEET", "PLACE_SHEET", "SCENE_IMAGE", "SCENE_OBJECTS",
                  "SCENE_WITHOUT_SHEETS", "ANIMATION", "SCENE_CHECK", "SAME_PERSON_SHEET", "PICTURE_CHECK", "CLIP_CHECK", "REDRAW",
                  "THUMBNAIL_PICTURE", "FILM_CHECK"):
         template = getattr(P, f"{name}_PROMPT")
@@ -3438,7 +3438,9 @@ def scene_request(sc: dict, ref_lib: Dict[str, dict]) -> dict:
                         in zip(("first", "second", "third", "fourth", "fifth", "sixth"), usable))
         if sum(ref_lib[n]["kind"] == "character" for n in usable) > 1:
             who += ". " + getattr(P, "SEVERAL_PEOPLE", "")
-        prompt = build_image_prompt(sc["raw"], template="SCENE_IMAGE", who=who.rstrip(". "))
+        # the wording about faces and poses makes the image model add people to empty scenes
+        template = "SCENE_IMAGE" if any(ref_lib[n]["kind"] == "character" for n in usable) else "SCENE_OBJECTS"
+        prompt = build_image_prompt(sc["raw"], template=template, who=who.rstrip(". "))
     return {"matched": matched, "ref_files": ref_files, "prompt": prompt,
             "text_prompt": text_prompt,
             "mark": fingerprint(image_model_label(), prompt, text_prompt,

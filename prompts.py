@@ -856,6 +856,18 @@ small size beside people, walls and floor, in the same perspective as the room.
 {scene}"""
 
 
+# For scenes that show only places and objects: no word about people, or they get drawn.
+SCENE_OBJECTS_VARIABLES = {
+    # -- filled in by pipeline.py: leave as they are
+    "who": AUTOMATIC,
+    "scene": AUTOMATIC,
+}
+SCENE_OBJECTS_PROMPT = """\
+Reference sheets: {who}. Keep the look of each object and place exactly as shown, drawn at its true small size \
+in one single scene without the sheet layout. The place is empty and quiet: stone, objects, light and landscape.
+{scene}"""
+
+
 # =============================================================================
 # SCENE WITHOUT SHEETS - step 9, only when the sheets cannot be used
 #   makes: images/scene_001.jpg ...
