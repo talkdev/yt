@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T10:04:52+00:00",
+  "generated_at": "2026-12-24T11:19:05+00:00",
   "books_dir": "C:\\Users\\Administrator\\Desktop\\yt\\books",
   "mode": "convert",
   "options": {
@@ -18,14 +18,14 @@
   },
   "summary": {
     "books": 47,
-    "converted": 45,
+    "converted": 47,
     "analyzed": 0,
     "skipped": 0,
     "empty": 0,
     "needs_ocr": 0,
-    "failed": 2,
+    "failed": 0,
     "pages": 19566,
-    "seconds": 2138.2
+    "seconds": 2003.1
   },
   "books": [
     {
@@ -40,8 +40,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\In Praise of the Goddess - The Devimahatmya and Its Meaning.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\In Praise of the Goddess - The Devimahatmya and Its Meaning.epub",
       "docx_bytes": 239362,
-      "epub_bytes": 1249405,
-      "seconds": 22.8,
+      "epub_bytes": 1249406,
+      "seconds": 35.3,
       "analysis": {
         "pages": 443,
         "sampled_pages": 24,
@@ -86,8 +86,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Gita Gyaneshwari.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Gita Gyaneshwari.epub",
       "docx_bytes": 918359,
-      "epub_bytes": 946505,
-      "seconds": 28.2,
+      "epub_bytes": 946503,
+      "seconds": 33.9,
       "analysis": {
         "pages": 911,
         "sampled_pages": 24,
@@ -136,8 +136,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Kularnava Tantra.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Kularnava Tantra.epub",
       "docx_bytes": 109547,
-      "epub_bytes": 94497,
-      "seconds": 65.9,
+      "epub_bytes": 94496,
+      "seconds": 69.5,
       "analysis": {
         "pages": 380,
         "sampled_pages": 24,
@@ -187,7 +187,7 @@
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Aghora At The Left Hand Of God - Robert E. Svoboda.epub",
       "docx_bytes": 297486,
       "epub_bytes": 521278,
-      "seconds": 24.2,
+      "seconds": 27.3,
       "analysis": {
         "pages": 167,
         "sampled_pages": 24,
@@ -224,16 +224,16 @@
       "file": "C:\\Users\\Administrator\\Desktop\\yt\\books\\Apprenticed to a Himalayan Master_Sri M.  (31-M.B).pdf",
       "title": "Apprenticed to a Himalayan Master (A Yogi's Autobiography)",
       "author": "Sri M",
-      "status": "failed",
+      "status": "converted",
       "pages": 261,
       "processed_pages": 261,
-      "blocks": 1830,
+      "blocks": 1826,
       "chapters": 3,
-      "docx": "",
-      "epub": "",
-      "docx_bytes": 0,
-      "epub_bytes": 0,
-      "seconds": 222.4,
+      "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Apprenticed to a Himalayan Master (A Yogi's Autobiography).docx",
+      "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Apprenticed to a Himalayan Master (A Yogi's Autobiography).epub",
+      "docx_bytes": 268850,
+      "epub_bytes": 302576,
+      "seconds": 136.9,
       "analysis": {
         "pages": 261,
         "sampled_pages": 24,
@@ -264,7 +264,7 @@
         "ocr_empty_pages": 8,
         "ocr_pages": 257
       },
-      "error": "ValueError: All strings must be XML compatible: Unicode or ASCII, no NULL bytes or control characters"
+      "error": ""
     },
     {
       "file": "C:\\Users\\Administrator\\Desktop\\yt\\books\\Apprenticed to a Himalayan Master_Sri M.pdf",
@@ -278,8 +278,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Apprenticed to a Himalayan Master (A Yogi's Autobiography) (Apprenticed_to_a_Himalayan_Master_Sri_M).docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Apprenticed to a Himalayan Master (A Yogi's Autobiography) (Apprenticed_to_a_Himalayan_Master_Sri_M).epub",
       "docx_bytes": 256439,
-      "epub_bytes": 251667,
-      "seconds": 14.5,
+      "epub_bytes": 251666,
+      "seconds": 6.6,
       "analysis": {
         "pages": 261,
         "sampled_pages": 24,
@@ -324,8 +324,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Principles of Tantra - The Tantratattva of Shriyukta Siva Chandra Vidyârnava Bhattâchâryya mahodaya.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Principles of Tantra - The Tantratattva of Shriyukta Siva Chandra Vidyârnava Bhattâchâryya mahodaya.epub",
       "docx_bytes": 382281,
-      "epub_bytes": 1032827,
-      "seconds": 237.8,
+      "epub_bytes": 1032823,
+      "seconds": 193.6,
       "analysis": {
         "pages": 518,
         "sampled_pages": 24,
@@ -374,8 +374,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Chinnamasta The Aweful Buddhist And Hindu Tantric Goddess.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Chinnamasta The Aweful Buddhist And Hindu Tantric Goddess.epub",
       "docx_bytes": 193500,
-      "epub_bytes": 609331,
-      "seconds": 78.7,
+      "epub_bytes": 609334,
+      "seconds": 67.8,
       "analysis": {
         "pages": 192,
         "sampled_pages": 24,
@@ -420,8 +420,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Conversations With Mahavatar Babaji.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Conversations With Mahavatar Babaji.epub",
       "docx_bytes": 78184,
-      "epub_bytes": 88340,
-      "seconds": 6.9,
+      "epub_bytes": 88338,
+      "seconds": 7.2,
       "analysis": {
         "pages": 125,
         "sampled_pages": 24,
@@ -466,8 +466,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Dhyan Tantra Ke Alok Mein.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Dhyan Tantra Ke Alok Mein.epub",
       "docx_bytes": 269990,
-      "epub_bytes": 645766,
-      "seconds": 18.3,
+      "epub_bytes": 645765,
+      "seconds": 17.4,
       "analysis": {
         "pages": 364,
         "sampled_pages": 24,
@@ -516,8 +516,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Shakti and Shakta - Essays and addresses on the Shakta tantrashastra.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Shakti and Shakta - Essays and addresses on the Shakta tantrashastra.epub",
       "docx_bytes": 574199,
-      "epub_bytes": 544720,
-      "seconds": 16.1,
+      "epub_bytes": 544725,
+      "seconds": 16.6,
       "analysis": {
         "pages": 772,
         "sampled_pages": 24,
@@ -562,7 +562,7 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Gopi Krishna.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Gopi Krishna.epub",
       "docx_bytes": 164943,
-      "epub_bytes": 616413,
+      "epub_bytes": 616411,
       "seconds": 6.2,
       "analysis": {
         "pages": 101,
@@ -609,7 +609,7 @@
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Hatha Yoga Pradipika Sanskrit Text With English Translatlion And Notes.epub",
       "docx_bytes": 70442,
       "epub_bytes": 380539,
-      "seconds": 6.6,
+      "seconds": 7.8,
       "analysis": {
         "pages": 202,
         "sampled_pages": 24,
@@ -658,8 +658,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Automatically generated PDF from existing images.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Automatically generated PDF from existing images.epub",
       "docx_bytes": 61321,
-      "epub_bytes": 264926,
-      "seconds": 29.4,
+      "epub_bytes": 264929,
+      "seconds": 28.4,
       "analysis": {
         "pages": 22,
         "sampled_pages": 22,
@@ -704,8 +704,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Hindu Goddesses.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Hindu Goddesses.epub",
       "docx_bytes": 270004,
-      "epub_bytes": 761025,
-      "seconds": 67.2,
+      "epub_bytes": 761023,
+      "seconds": 74.5,
       "analysis": {
         "pages": 302,
         "sampled_pages": 24,
@@ -751,7 +751,7 @@
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Hymn To Kali Karpuradi Stotra 1953. Ganesh Co.epub",
       "docx_bytes": 132786,
       "epub_bytes": 824355,
-      "seconds": 42.8,
+      "seconds": 41.3,
       "analysis": {
         "pages": 181,
         "sampled_pages": 24,
@@ -796,8 +796,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Introduction To Tantra Shastra By Sir John Woodroffe 1980 Madras.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Introduction To Tantra Shastra By Sir John Woodroffe 1980 Madras.epub",
       "docx_bytes": 140253,
-      "epub_bytes": 780060,
-      "seconds": 51.5,
+      "epub_bytes": 780063,
+      "seconds": 48.5,
       "analysis": {
         "pages": 174,
         "sampled_pages": 24,
@@ -842,8 +842,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Tantric visions of the divine feminine - The ten mahāvidyās.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Tantric visions of the divine feminine - The ten mahāvidyās.epub",
       "docx_bytes": 272033,
-      "epub_bytes": 529274,
-      "seconds": 61.5,
+      "epub_bytes": 529275,
+      "seconds": 61.1,
       "analysis": {
         "pages": 332,
         "sampled_pages": 24,
@@ -888,8 +888,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Kriya Detail 1.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Kriya Detail 1.epub",
       "docx_bytes": 88388,
-      "epub_bytes": 383318,
-      "seconds": 2.6,
+      "epub_bytes": 383315,
+      "seconds": 2.4,
       "analysis": {
         "pages": 94,
         "sampled_pages": 24,
@@ -934,8 +934,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Kriya Detail.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Kriya Detail.epub",
       "docx_bytes": 88386,
-      "epub_bytes": 383312,
-      "seconds": 2.5,
+      "epub_bytes": 383310,
+      "seconds": 2.2,
       "analysis": {
         "pages": 94,
         "sampled_pages": 24,
@@ -980,8 +980,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Kriya Yoga 1.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Kriya Yoga 1.epub",
       "docx_bytes": 83178,
-      "epub_bytes": 365557,
-      "seconds": 5.9,
+      "epub_bytes": 365554,
+      "seconds": 5.4,
       "analysis": {
         "pages": 64,
         "sampled_pages": 24,
@@ -1018,16 +1018,16 @@
       "file": "C:\\Users\\Administrator\\Desktop\\yt\\books\\Kriya Yoga- The Science of Life Force ( PDFDrive ).pdf",
       "title": "Kriya Yoga- The Science of Life Force",
       "author": "Unknown Author",
-      "status": "failed",
+      "status": "converted",
       "pages": 423,
       "processed_pages": 423,
       "blocks": 2375,
       "chapters": 10,
-      "docx": "",
-      "epub": "",
-      "docx_bytes": 0,
-      "epub_bytes": 0,
-      "seconds": 16.2,
+      "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Kriya Yoga- The Science of Life Force.docx",
+      "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Kriya Yoga- The Science of Life Force.epub",
+      "docx_bytes": 408758,
+      "epub_bytes": 1008698,
+      "seconds": 19.6,
       "analysis": {
         "pages": 423,
         "sampled_pages": 24,
@@ -1058,7 +1058,7 @@
         "ocr_empty_pages": 2,
         "ocr_pages": 15
       },
-      "error": "ValueError: All strings must be XML compatible: Unicode or ASCII, no NULL bytes or control characters"
+      "error": ""
     },
     {
       "file": "C:\\Users\\Administrator\\Desktop\\yt\\books\\MahabharataOfVyasa-EnglishTranslationByKMGanguli.pdf",
@@ -1072,8 +1072,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Mahabharata.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Mahabharata.epub",
       "docx_bytes": 4932644,
-      "epub_bytes": 7773086,
-      "seconds": 116.0,
+      "epub_bytes": 7773079,
+      "seconds": 104.3,
       "analysis": {
         "pages": 5818,
         "sampled_pages": 24,
@@ -1118,8 +1118,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Journey In The World Of Tantras.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Journey In The World Of Tantras.epub",
       "docx_bytes": 282283,
-      "epub_bytes": 689138,
-      "seconds": 26.3,
+      "epub_bytes": 689137,
+      "seconds": 24.8,
       "analysis": {
         "pages": 316,
         "sampled_pages": 24,
@@ -1164,8 +1164,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\On Meditation.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\On Meditation.epub",
       "docx_bytes": 124513,
-      "epub_bytes": 111937,
-      "seconds": 5.9,
+      "epub_bytes": 111935,
+      "seconds": 6.1,
       "analysis": {
         "pages": 157,
         "sampled_pages": 24,
@@ -1211,7 +1211,7 @@
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Proseenglishtran 00 Dutt.epub",
       "docx_bytes": 280475,
       "epub_bytes": 350085,
-      "seconds": 54.1,
+      "seconds": 52.7,
       "analysis": {
         "pages": 392,
         "sampled_pages": 24,
@@ -1257,7 +1257,7 @@
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\New Doc 13.epub",
       "docx_bytes": 258057,
       "epub_bytes": 820535,
-      "seconds": 115.8,
+      "seconds": 113.4,
       "analysis": {
         "pages": 337,
         "sampled_pages": 24,
@@ -1302,8 +1302,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Studies on the Tantras.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Studies on the Tantras.epub",
       "docx_bytes": 167206,
-      "epub_bytes": 341205,
-      "seconds": 17.7,
+      "epub_bytes": 341206,
+      "seconds": 17.6,
       "analysis": {
         "pages": 169,
         "sampled_pages": 24,
@@ -1349,7 +1349,7 @@
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Secrets of Yantra, Mantra and Tantra.epub",
       "docx_bytes": 149532,
       "epub_bytes": 450018,
-      "seconds": 53.0,
+      "seconds": 55.7,
       "analysis": {
         "pages": 211,
         "sampled_pages": 24,
@@ -1394,8 +1394,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Shri Gyaneshwari Hindi.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Shri Gyaneshwari Hindi.epub",
       "docx_bytes": 809913,
-      "epub_bytes": 1639597,
-      "seconds": 31.3,
+      "epub_bytes": 1639601,
+      "seconds": 36.2,
       "analysis": {
         "pages": 830,
         "sampled_pages": 24,
@@ -1444,8 +1444,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Swami Lakshman Joo Vijnana Bhairava The Practice Of Centering Awareness.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Swami Lakshman Joo Vijnana Bhairava The Practice Of Centering Awareness.epub",
       "docx_bytes": 142520,
-      "epub_bytes": 487171,
-      "seconds": 15.8,
+      "epub_bytes": 487168,
+      "seconds": 15.9,
       "analysis": {
         "pages": 221,
         "sampled_pages": 24,
@@ -1494,8 +1494,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Tantra Yoga Nada Yoga And Kriya Yoga.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Tantra Yoga Nada Yoga And Kriya Yoga.epub",
       "docx_bytes": 148718,
-      "epub_bytes": 557582,
-      "seconds": 10.9,
+      "epub_bytes": 557576,
+      "seconds": 11.9,
       "analysis": {
         "pages": 212,
         "sampled_pages": 24,
@@ -1540,8 +1540,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Tantraraja-tantra. Edited by Sadashiva Mishra.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Tantraraja-tantra. Edited by Sadashiva Mishra.epub",
       "docx_bytes": 75604,
-      "epub_bytes": 630306,
-      "seconds": 56.2,
+      "epub_bytes": 630305,
+      "seconds": 59.5,
       "analysis": {
         "pages": 392,
         "sampled_pages": 24,
@@ -1590,8 +1590,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Tantrasara by H N Chakravarty.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Tantrasara by H N Chakravarty.epub",
       "docx_bytes": 229219,
-      "epub_bytes": 745457,
-      "seconds": 42.1,
+      "epub_bytes": 745460,
+      "seconds": 42.3,
       "analysis": {
         "pages": 282,
         "sampled_pages": 24,
@@ -1636,8 +1636,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\The Tantrasara of Abhinava Gupta. Edited with notes by Mahamahopadhyaya Pandit Mukund Ram Shastri.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\The Tantrasara of Abhinava Gupta. Edited with notes by Mahamahopadhyaya Pandit Mukund Ram Shastri.epub",
       "docx_bytes": 106424,
-      "epub_bytes": 443650,
-      "seconds": 77.0,
+      "epub_bytes": 443648,
+      "seconds": 74.4,
       "analysis": {
         "pages": 244,
         "sampled_pages": 24,
@@ -1682,8 +1682,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Tantras - Their philosophy and occult secrets.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Tantras - Their philosophy and occult secrets.epub",
       "docx_bytes": 134423,
-      "epub_bytes": 318370,
-      "seconds": 27.0,
+      "epub_bytes": 318372,
+      "seconds": 26.5,
       "analysis": {
         "pages": 180,
         "sampled_pages": 24,
@@ -1729,7 +1729,7 @@
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Tantric Grounds and Paths How to Enter Progress On and Complete the Vajrayana Path.epub",
       "docx_bytes": 155607,
       "epub_bytes": 532491,
-      "seconds": 34.9,
+      "seconds": 34.2,
       "analysis": {
         "pages": 282,
         "sampled_pages": 24,
@@ -1774,8 +1774,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\The Aphorisms Of Shiva Bhaskaracharya Commentary.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\The Aphorisms Of Shiva Bhaskaracharya Commentary.epub",
       "docx_bytes": 180046,
-      "epub_bytes": 932415,
-      "seconds": 120.5,
+      "epub_bytes": 932412,
+      "seconds": 117.4,
       "analysis": {
         "pages": 204,
         "sampled_pages": 24,
@@ -1824,8 +1824,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Doctrine of Vibration.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Doctrine of Vibration.epub",
       "docx_bytes": 267599,
-      "epub_bytes": 525418,
-      "seconds": 48.3,
+      "epub_bytes": 525420,
+      "seconds": 48.7,
       "analysis": {
         "pages": 306,
         "sampled_pages": 24,
@@ -1870,8 +1870,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\The Journey Continues - A Sequel to Apprentice to a Himalayan Master.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\The Journey Continues - A Sequel to Apprentice to a Himalayan Master.epub",
       "docx_bytes": 150322,
-      "epub_bytes": 498491,
-      "seconds": 8.5,
+      "epub_bytes": 498487,
+      "seconds": 9.2,
       "analysis": {
         "pages": 182,
         "sampled_pages": 24,
@@ -1917,7 +1917,7 @@
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\The Principal Upanishads Swami Sivananda.epub",
       "docx_bytes": 353015,
       "epub_bytes": 412665,
-      "seconds": 9.4,
+      "seconds": 9.2,
       "analysis": {
         "pages": 544,
         "sampled_pages": 24,
@@ -1962,8 +1962,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Tripura Rahasya.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Tripura Rahasya.epub",
       "docx_bytes": 199131,
-      "epub_bytes": 260703,
-      "seconds": 9.3,
+      "epub_bytes": 260707,
+      "seconds": 9.5,
       "analysis": {
         "pages": 324,
         "sampled_pages": 24,
@@ -2009,7 +2009,7 @@
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Vedic Tantrism by M S Bhat 1987 Delhi.epub",
       "docx_bytes": 306784,
       "epub_bytes": 899715,
-      "seconds": 122.1,
+      "seconds": 114.0,
       "analysis": {
         "pages": 458,
         "sampled_pages": 24,
@@ -2054,8 +2054,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\1993 -Rudra Yamala Tantra.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\1993 -Rudra Yamala Tantra.epub",
       "docx_bytes": 252851,
-      "epub_bytes": 598436,
-      "seconds": 59.2,
+      "epub_bytes": 598435,
+      "seconds": 61.0,
       "analysis": {
         "pages": 300,
         "sampled_pages": 24,
@@ -2104,8 +2104,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\With Mystics And Magicians In Tibet.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\With Mystics And Magicians In Tibet.epub",
       "docx_bytes": 246427,
-      "epub_bytes": 512789,
-      "seconds": 25.0,
+      "epub_bytes": 512787,
+      "seconds": 25.7,
       "analysis": {
         "pages": 290,
         "sampled_pages": 24,
@@ -2150,8 +2150,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\Yogirajadhiraj Swami Vishuddanand Paramahansadeva.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\Yogirajadhiraj Swami Vishuddanand Paramahansadeva.epub",
       "docx_bytes": 356347,
-      "epub_bytes": 755494,
-      "seconds": 15.7,
+      "epub_bytes": 755495,
+      "seconds": 14.8,
       "analysis": {
         "pages": 414,
         "sampled_pages": 24,
@@ -2196,8 +2196,8 @@
       "docx": "C:\\Users\\Administrator\\Desktop\\yt\\books\\doc\\त त र -ज ञ न क ज ञ न.docx",
       "epub": "C:\\Users\\Administrator\\Desktop\\yt\\books\\epub\\त त र -ज ञ न क ज ञ न.epub",
       "docx_bytes": 215013,
-      "epub_bytes": 644196,
-      "seconds": 7.8,
+      "epub_bytes": 644198,
+      "seconds": 8.6,
       "analysis": {
         "pages": 118,
         "sampled_pages": 24,

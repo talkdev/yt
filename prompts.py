@@ -403,11 +403,8 @@ Requirements:
 - In the first section a scene lasts {hook_seconds} seconds, at most {hook_words} words. It opens
   quietly on one clear, luminous image of the chapter's theme.
 - Within that number, start a new scene when the place, the action or the feeling changes.
-- Keep place, time of day, clothing and objects continuous from scene to scene.
-- The picture tells something the words do not: a reaction, a consequence, a clue, the size of
-  a place, the distance between two people. If the narrator speaks of the limits of the mind, show
-  a lamp flame seen in rippled water, not simply a person thinking. It adds no new event and never
-  contradicts the narration.
+- Keep person, place, time of day, clothing and objects continuous from scene to scene.
+- The picture tells something the words do not: depict human being with deep emotions and facial expressions with some object and actions in each scene to portray meaningg of the scene.
 - Where an image or symbol returns in the text, let it return in the pictures, recognisably.
 - Each scene is shown as ONE picture that then moves for a few seconds: one place, one
   moment, one action that can begin there. No montages, split screens, title cards or written text.
