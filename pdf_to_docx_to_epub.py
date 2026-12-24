@@ -1109,7 +1109,7 @@ def infer_book_metadata(
         pattern = re.compile(r"\s*[-–—:,]?\s*" + re.escape(author) + r"\s*$", re.IGNORECASE)
         title = pattern.sub("", title).strip(" -–—:,")
     title = re.sub(r"\s+", " ", title).strip() or filename_stem or "Untitled"
-    return title, author
+    return xml_safe_text(title), xml_safe_text(author)
 
 
 
@@ -1202,7 +1202,35 @@ def is_section_heading(text: str, is_quote: bool) -> bool:
     return True
 
 
+XML_ILLEGAL_RE = re.compile(
+    r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\uD800-\uDFFF\uFDD0-\uFDEF\uFFFE\uFFFF]"
+)
+
+
+def xml_safe_text(text: str) -> str:
+    """Remove control characters that make DOCX/EPUB XML invalid."""
+    if not text:
+        return text
+    cleaned = XML_ILLEGAL_RE.sub(" ", text)
+    return re.sub(r"[ \t]{2,}", " ", cleaned)
+
+
+def sanitize_chapters(chapters: list["BookChapter"]) -> list["BookChapter"]:
+    """Make every string that reaches the DOCX/EPUB writers XML-safe."""
+    for chapter in chapters:
+        chapter.label = xml_safe_text(chapter.label)
+        chapter.title = xml_safe_text(chapter.title)
+        chapter.elements = [
+            (kind, xml_safe_text(payload)) for kind, payload in chapter.elements
+        ]
+        chapter.sections = [
+            (sec_id, xml_safe_text(title)) for sec_id, title in chapter.sections
+        ]
+    return chapters
+
+
 def clean_text_artifacts(text: str, strip_inline_numbers: bool = False) -> str:
+    text = xml_safe_text(text)
     text = fix_spaced_heading(text)
     # PDF fonts often encode a line-break hyphen as a Unicode dash.
     text = text.replace("\u2010", "-").replace("\u2011", "-").replace("\u00ad", "")
@@ -2068,6 +2096,9 @@ def write_docx(
     book_author: str,
     book_language: str = "en",
 ) -> None:
+    chapters = sanitize_chapters(chapters)
+    book_title = xml_safe_text(book_title)
+    book_author = xml_safe_text(book_author)
     word_doc = Document()
 
     normal_style = word_doc.styles["Normal"]
@@ -2279,6 +2310,9 @@ def write_epub(
     cover_jpeg: bytes | None = None,
     book_language: str = "en",
 ) -> None:
+    chapters = sanitize_chapters(chapters)
+    book_title = xml_safe_text(book_title)
+    book_author = xml_safe_text(book_author)
     book_uid = f"urn:uuid:{uuid.uuid4()}"
     modified_utc = datetime.datetime.now(datetime.timezone.utc).strftime(
         "%Y-%m-%dT%H:%M:%SZ"

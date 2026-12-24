@@ -125,6 +125,12 @@ class DetectionTests(unittest.TestCase):
                  ("It continues on the page in the usual way.", False)]
         self.assertFalse(book.page_is_table_of_contents(prose))
 
+    def test_xml_control_characters_are_removed(self):
+        dirty = "Bad\x00text\x01 here\x1f."
+        cleaned = book.xml_safe_text(dirty)
+        self.assertFalse(any(ord(ch) < 32 and ch not in "\t\n\r" for ch in cleaned))
+        self.assertIn("Bad text here", cleaned)
+
     def test_metadata_cleaning(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "My Great Book - Jane Doe.pdf"
@@ -314,6 +320,36 @@ class ScannedBookTests(unittest.TestCase):
 
             self.assertEqual(result.status, "needs-ocr")
             self.assertIn("OCR produced no usable", result.error)
+
+
+class XmlSafetyTests(unittest.TestCase):
+    def test_writers_strip_control_characters(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            chapter = book.BookChapter(
+                label="",
+                title="Bad\x00Chapter",
+                filename="ch00.xhtml",
+                elements=[("p", "Text\x01with\x00control")],
+            )
+            docx_path = tmp_path / "book.docx"
+            epub_path = tmp_path / "book.epub"
+
+            book.write_docx(
+                [chapter], docx_path, "A\x00Title", "An\x1fAuthor"
+            )
+            book.write_epub(
+                [chapter], epub_path, "A\x00Title", "An\x1fAuthor"
+            )
+            book.validate_epub(epub_path)
+
+            text = "\n".join(
+                p.text for p in Document(str(docx_path)).paragraphs
+            )
+            self.assertNotIn("\x00", text)
+            self.assertNotIn("\x01", text)
+            self.assertIn("Bad Chapter", text)
+            self.assertIn("Text with control", text)
 
 
 class PipelineTests(unittest.TestCase):
