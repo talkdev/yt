@@ -1,0 +1,6 @@
+openai>=1.40
+elevenlabs>=2.0
+pillow>=10
+mutagen>=1.47
+# Optional: subtitles when the voice service returns no word timings
+# faster-whisper>=1.0
